@@ -50,6 +50,12 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 - Bun adapter: `export default { port, fetch: app.fetch }`.
 - Chain routes (`.get(...).get(...)`) so `export type AppType = typeof app` carries the full route type for typed RPC clients.
 
+## RPC between apps
+
+- All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.
+- Prefer `c.json({...})` on the server over `c.text(...)`. JSON lets the response shape flow into `await res.json()` on the client with full type inference; `c.text(...)` collapses to `Promise<string>` with no field info. Reserve `c.text(...)` for routes that are *meant* to be opened directly in a browser as plain text.
+- Adding a new endpoint: chain a `.get(...)` / `.post(...)` onto the server's `app`. `AppType` updates automatically; the client gains the typed method (e.g., `client.newroute.$get()`) with no extra wiring.
+
 ## OpenTUI gotchas
 
 - `<textarea>` in `@opentui/react@0.2.15` is **uncontrolled**. Real props: `initialValue`, `placeholder`, `focused`, `onSubmit`, `onContentChange`, `onCursorChange`, `onKeyDown`. There is no `value` / `onChange`. The OpenTUI skill's `inputs.md` example is wrong on this — trust the installed `.d.ts`.

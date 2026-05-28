@@ -15,7 +15,7 @@ const app = new Hono()
       model: anthropic('claude-haiku-4-5'),
       prompt,
     })
-    return c.text(text)
+    return c.json({ text })
   })
 
 export type AppType = typeof app

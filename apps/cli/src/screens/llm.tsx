@@ -10,9 +10,9 @@ export function Llm() {
       .$get()
       .then((res) => {
         if (!res.ok) throw new Error(`server returned ${res.status}`);
-        return res.text();
+        return res.json();
       })
-      .then(setText)
+      .then((data) => setText(data.text))
       .catch((e: unknown) =>
         setText(`error: ${e instanceof Error ? e.message : String(e)}`),
       );
