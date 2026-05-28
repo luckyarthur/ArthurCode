@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { logger } from 'hono/logger'
-import { generateText } from 'ai'
+import { streamText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 import { APP_NAME } from '@arthurcode/shared'
 
@@ -9,13 +9,13 @@ const app = new Hono()
   .get('/', (c) => c.text(`Hello from ${APP_NAME} server`))
   .get('/health', (c) => c.json({ status: 'ok' }))
   .get('/hello/:name', (c) => c.json({ message: `Hello, ${c.req.param('name')}!` }))
-  .get('/generate', async (c) => {
+  .get('/generate', (c) => {
     const prompt = c.req.query('prompt') ?? 'Say hi in one short sentence.'
-    const { text } = await generateText({
+    const result = streamText({
       model: anthropic('claude-haiku-4-5'),
       prompt,
     })
-    return c.json({ text })
+    return result.toTextStreamResponse()
   })
 
 export type AppType = typeof app
