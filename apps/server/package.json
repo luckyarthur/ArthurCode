@@ -1,0 +1,15 @@
+{
+  "name": "@arthurcode/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "types": "src/index.ts",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun run --hot src/index.ts"
+  },
+  "dependencies": {
+    "@arthurcode/shared": "workspace:*",
+    "hono": "^4.12.21"
+  }
+}

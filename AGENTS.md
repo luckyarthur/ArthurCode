@@ -1,0 +1,74 @@
+# AGENTS.md
+
+Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `AGENTS.md`; edit only this file.
+
+## Runtime & tooling
+
+- Bun for everything: runtime, package manager, scripts. Never invoke `node` / `npm` / `npx` / `yarn` — use `bun` / `bunx` / `bun add` / `bun run`.
+- Bun runs `.ts` / `.tsx` source directly. No build step. Workspace packages set `main` to the source `.ts` file.
+- Workspace linker is `isolated` (`bunfig.toml`). Each workspace has its own `node_modules`.
+- Workspace dependency syntax: `"@arthurcode/<name>": "workspace:*"`.
+- Reference material for OpenTUI, Hono, and Bun is installed under `.claude/skills/`. **Read these first** for any question about those libraries — they're curated and give cleaner context than grepping `node_modules` or web search. Fall back to `node_modules/<pkg>/**/*.d.ts` only when the skill doesn't cover the question. Known exception: the OpenTUI skill is out of date for `<textarea>` — see below.
+
+## Repo layout
+
+- `apps/*` — deployable end-products (server, cli, …). New deployables go here.
+- `packages/*` — shared libraries imported by apps. New shared code goes here.
+- Workspaces glob is `["apps/*", "packages/*"]`; new directories are picked up on the next `bun install`.
+
+## TypeScript
+
+- `tsconfig.base.json` at the root is the single source of truth for shared compiler options. Don't duplicate base options into per-package tsconfigs.
+- Each package has its own `tsconfig.json` that extends `../../tsconfig.base.json`. Per-package overrides (e.g. `jsx` / `jsxImportSource` for React apps) belong here, not in the base.
+- Root `tsconfig.json` has empty `include` / `files` — it does not type-check anything itself. Use `bun run check` to type-check every package via separate `tsc -p` invocations.
+- Don't use project references (`composite: true` forces declaration emit that Bun doesn't need).
+
+## File naming
+
+- File names: **kebab-case** (`ascii-art.tsx`, `prompt-area.tsx`, `home.tsx`).
+- Exported component identifiers: **PascalCase** (`AsciiArt`, `PromptArea`, `Home`).
+- Filename and identifier case are independent — kebab filenames do not change the exported symbol's case.
+
+## CLI app structure (`apps/cli/src/`)
+
+- `index.tsx` is entry-only: bootstrap the renderer, render the root React tree (currently `<RouterProvider />`), nothing else.
+- `router.tsx` — route table. Single source of truth; register new routes here.
+- `screens/` — top-level views (one per route).
+- `layouts/` — persistent shells that wrap a group of routes via `<Outlet />` (React Router pattern).
+- `components/` — reusable components.
+- No `.tsx` files loose at the `src/` root other than `index.tsx` and `router.tsx` (router is configuration, not a component — that's the documented exception). Everything else nests under `screens/`, `layouts/`, or `components/`.
+
+## Routing
+
+- React Router v7 with `createMemoryRouter` (no URL bar — appropriate for terminal context).
+- Routes nest under `RootLayout` (`layouts/root-layout.tsx`). The catch-all `path: "*"` renders `NotFound`.
+- To add a screen: create `screens/<name>.tsx`, register it in `router.tsx`, done.
+- Navigate **programmatically** from inside a screen with `useNavigate` from `react-router`. Do NOT bake global keyboard shortcuts into the layout — they conflict with focused inputs (e.g., `<textarea>` swallows numeric keystrokes).
+
+## Hono server (`apps/server/`)
+
+- Bun adapter: `export default { port, fetch: app.fetch }`.
+- Chain routes (`.get(...).get(...)`) so `export type AppType = typeof app` carries the full route type for typed RPC clients.
+
+## OpenTUI gotchas
+
+- `<textarea>` in `@opentui/react@0.2.15` is **uncontrolled**. Real props: `initialValue`, `placeholder`, `focused`, `onSubmit`, `onContentChange`, `onCursorChange`, `onKeyDown`. There is no `value` / `onChange`. The OpenTUI skill's `inputs.md` example is wrong on this — trust the installed `.d.ts`.
+- **Reading textarea content**: use a ref and read `.plainText` on submit. Do not mirror the value into React state — the textarea owns it.
+  ```tsx
+  import { useRef } from "react";
+  import type { TextareaRenderable } from "@opentui/core";
+
+  const ref = useRef<TextareaRenderable>(null);
+  <textarea ref={ref} onSubmit={() => handle(ref.current?.plainText)} focused />
+  ```
+- Inputs must have `focused` to receive keystrokes.
+- Never call `process.exit()` — use `renderer.destroy()`.
+
+## Networking
+
+- Bun's `fetch` honors `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` from the environment. If a developer has a proxy set in their shell, requests to localhost get routed through it too — typically failing with `[502] <empty>` because the proxy can't handle loopback. Curl bypasses proxies for loopback automatically; Bun does not unless told.
+- `apps/cli/.env` sets `NO_PROXY=localhost,127.0.0.1` to exempt local server calls. The file is gitignored (`.env` is in the root `.gitignore`). On a fresh clone, copy the committed example: `cp apps/cli/.env.example apps/cli/.env`.
+
+## Other conventions
+
+- No tests. Don't add test files or test scripts unless explicitly asked.

@@ -1,0 +1,21 @@
+{
+  "name": "arthurcode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "server": "bun --filter=@arthurcode/server start",
+    "dev:server": "bun --filter=@arthurcode/server dev",
+    "cli": "cd apps/cli && bun run start",
+    "dev:cli": "cd apps/cli && bun run dev",
+    "check": "bunx tsc -p packages/shared && bunx tsc -p apps/server && bunx tsc -p apps/cli"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}
