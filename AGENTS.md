@@ -55,6 +55,7 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 - All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.
 - Prefer `c.json({...})` on the server over `c.text(...)`. JSON lets the response shape flow into `await res.json()` on the client with full type inference; `c.text(...)` collapses to `Promise<string>` with no field info. Reserve `c.text(...)` for routes that are *meant* to be opened directly in a browser as plain text.
 - Adding a new endpoint: chain a `.get(...)` / `.post(...)` onto the server's `app`. `AppType` updates automatically; the client gains the typed method (e.g., `client.newroute.$get()`) with no extra wiring.
+- When you need a route's URL as a value (display, copy-to-clipboard, redirect targets, logging), derive it from the typed client: `client.<route>.$url()`. Do **not** read `process.env.SERVER_URL`, concatenate base URLs by hand, or hardcode strings. The base URL lives in exactly one place (`apps/cli/src/lib/client.ts`); `$url()` keeps every consumer in sync with it automatically.
 
 ## OpenTUI gotchas
 
