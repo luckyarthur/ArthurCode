@@ -23,7 +23,7 @@ export function ChatTextArea({
   };
 
   return (
-    <box flexDirection="column" gap={1} width="100%">
+    <box flexDirection="column" gap={1}>
       <box border flexDirection="row" paddingX={1} gap={1}>
         <text>{">"}</text>
         <textarea
