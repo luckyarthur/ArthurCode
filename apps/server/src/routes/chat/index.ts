@@ -4,6 +4,7 @@ import { streamText, convertToModelMessages, tool, stepCountIs } from 'ai'
 import { z } from 'zod'
 import { chatProvider } from '../../models'
 import { recordUsage } from '../../usage-log'
+import { persistChat } from '../../chat-store'
 import { chatRequestSchema } from './schema'
 
 // A tiny, deterministic tool so the CLI's ChatMessage can be exercised end to
@@ -36,7 +37,7 @@ export const chat = new Hono().post(
   '/',
   zValidator('json', chatRequestSchema),
   async (c) => {
-    const { messages } = c.req.valid('json')
+    const { id: sessionId, messages } = c.req.valid('json')
     const { model, providerOptions } = chatProvider()
     const result = streamText({
       model,
@@ -57,6 +58,17 @@ export const chat = new Hono().post(
         })
       },
     })
-    return result.toUIMessageStreamResponse()
+    return result.toUIMessageStreamResponse({
+      // Persistence mode: originalMessages gives onFinish the full, merged
+      // conversation (incoming history + the new assistant message), and
+      // generateMessageId stamps the assistant message with a stable id up
+      // front so the id we stream to the client matches the one we store —
+      // which is what lets the next turn's createMany skip it as a duplicate.
+      originalMessages: messages,
+      generateMessageId: () => crypto.randomUUID(),
+      onFinish: ({ messages }) => {
+        void persistChat({ sessionId, messages })
+      },
+    })
   },
 )

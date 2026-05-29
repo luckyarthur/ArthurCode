@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
@@ -16,7 +16,12 @@ export function Chat() {
   const parsed = chatStateSchema.safeParse(useLocation().state);
   const initialInput = parsed.success ? parsed.data.input : "";
 
+  // One session id per chat screen, generated once. The transport sends it as
+  // the request body `id`, which the server persists as the Session key.
+  const [sessionId] = useState(() => crypto.randomUUID());
+
   const { messages, sendMessage, status, error, stop } = useChat({
+    id: sessionId,
     transport: new DefaultChatTransport({ api: client.chat.$url().toString() }),
   });
 

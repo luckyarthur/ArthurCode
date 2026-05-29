@@ -7,6 +7,10 @@ import { safeValidateUIMessages } from 'ai'
 // single source of truth and `c.req.valid('json')` is honestly typed as
 // `UIMessage[]` — no second pass and no `as` cast in the handler.
 export const chatRequestSchema = z.object({
+  // The chat/session id `useChat({ id })` sends in every request body (see
+  // DefaultChatTransport). We key persisted sessions on it. zod strips the
+  // transport's other extras (trigger, messageId) since we don't need them.
+  id: z.string().min(1),
   messages: z
     .array(z.unknown())
     .min(1)
