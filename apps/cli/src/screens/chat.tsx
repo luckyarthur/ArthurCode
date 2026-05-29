@@ -38,8 +38,10 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   });
 
   useEffect(() => {
-    if (initialInput) void sendMessage({ text: initialInput });
-    return () => void stop(); // abort in-flight request on unmount
+    if (initialInput) sendMessage({ text: initialInput });
+    return () => {
+      stop(); // abort in-flight request on unmount
+    };
   }, []);
 
   const isBusy = status === "submitted" || status === "streaming";
@@ -59,7 +61,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       <ChatTextArea
         placeholder="Reply…"
         disabled={isBusy}
-        onSubmit={(text) => void sendMessage({ text })}
+        onSubmit={(text) => sendMessage({ text })}
       />
     </ScreenShell>
   );

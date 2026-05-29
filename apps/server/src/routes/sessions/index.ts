@@ -66,7 +66,7 @@ export const sessions = new Hono()
         // so multi-step tool calls are counted in full. recordUsage swallows its
         // own errors, so a failed write never affects the streamed response.
         onFinish: ({ totalUsage }) => {
-          void recordUsage({
+          recordUsage({
             provider: model.provider,
             model: model.modelId,
             usage: totalUsage,
@@ -82,7 +82,7 @@ export const sessions = new Hono()
         originalMessages: messages,
         generateMessageId: () => crypto.randomUUID(),
         onFinish: ({ messages }) => {
-          void persistChat({ sessionId, messages })
+          persistChat({ sessionId, messages })
         },
       })
     },

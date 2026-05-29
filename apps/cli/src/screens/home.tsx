@@ -27,7 +27,7 @@ export function Home() {
       </box>
       <ServerStatus />
       <TokenUsage />
-      <ChatTextArea onSubmit={(text) => void startSession(text)} />
+      <ChatTextArea onSubmit={startSession} />
     </ScreenShell>
   );
 }

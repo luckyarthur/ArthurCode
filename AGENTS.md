@@ -54,11 +54,11 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
 - `routes/<group>/` — one folder per endpoint / route group, mounted under its base path in `app.ts`:
   - `index.ts` — the route group as its own `new Hono()` sub-app. Paths are **relative to the mount point** (`.get('/')` on a group mounted at `/health` is `GET /health`). Chain handlers off the `new Hono()` so the exported type carries RPC inference.
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
-- Examples to copy: `routes/chat/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
+- Examples to copy: `routes/sessions/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
 ## LLM providers (`apps/server/src/models.ts`)
 
-- `models.ts` is the single source of truth for which LLM the `/chat` route talks to. It holds a `providers` registry (one entry per provider we have a key for) and `chatProvider()`, which picks one at runtime from the `LLM_PROVIDER` env var (defaults to `google`). Routes call `chatProvider()` and stay provider-agnostic — never instantiate `anthropic(...)`/`google(...)` inside a route.
+- `models.ts` is the single source of truth for which LLM the chat route (`POST /sessions/:id/messages`) talks to. It holds a `providers` registry (one entry per provider we have a key for) and `chatProvider()`, which picks one at runtime from the `LLM_PROVIDER` env var (defaults to `google`). Routes call `chatProvider()` and stay provider-agnostic — never instantiate `anthropic(...)`/`google(...)` inside a route.
 - Each registry entry is `{ model, providerOptions }`. `providerOptions` is per-provider request config (e.g. extended thinking) passed straight through to `streamText`; type each block with the provider's own options type via `satisfies` (`GoogleLanguageModelOptions`, `AnthropicLanguageModelOptions`) so a typo is a compile error.
 - **API keys never live in code or git.** Each `@ai-sdk/<provider>` SDK reads its key from a conventional env var (`GOOGLE_GENERATIVE_AI_API_KEY`, `ANTHROPIC_API_KEY`). Put the real key in `apps/server/.env` (gitignored); document every var in the committed `apps/server/.env.example`. On a fresh clone: `cp apps/server/.env.example apps/server/.env` and fill in the key for your chosen provider.
 - Add a provider: `bun add @ai-sdk/<provider>` (in `apps/server`), add an entry to the `providers` registry, and document its key var in `.env.example`. No route changes needed.
@@ -67,13 +67,13 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
 
 - All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.
 - Prefer `c.json({...})` on the server over `c.text(...)`. JSON lets the response shape flow into `await res.json()` on the client with full type inference; `c.text(...)` collapses to `Promise<string>` with no field info. Reserve `c.text(...)` for routes that are *meant* to be opened directly in a browser as plain text.
-- Adding a new endpoint: create `routes/<name>/` (copy `routes/chat/` or `routes/health/`) and chain a `.route('/<name>', <group>)` onto the server's `app` in `app.ts`. `AppType` updates automatically; the client gains the typed methods (e.g., `client.newroute.$get()`) with no extra wiring.
+- Adding a new endpoint: create `routes/<name>/` (copy `routes/sessions/` or `routes/health/`) and chain a `.route('/<name>', <group>)` onto the server's `app` in `app.ts`. `AppType` updates automatically; the client gains the typed methods (e.g., `client.newroute.$get()`) with no extra wiring.
 - When you need a route's URL as a value (display, copy-to-clipboard, redirect targets, logging), derive it from the typed client: `client.<route>.$url()`. Do **not** read `process.env.SERVER_URL`, concatenate base URLs by hand, or hardcode strings. The base URL lives in exactly one place (`apps/cli/src/lib/client.ts`); `$url()` keeps every consumer in sync with it automatically.
 
 ## Validation
 
 - Validate data crossing a trust boundary with **Zod schemas**, never an unchecked `as` cast — a cast lies to the type checker, a schema verifies at runtime and narrows the type honestly. `zod` is a dependency of both `apps/server` and `apps/cli`.
-- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/chat/`).
+- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/sessions/`).
 - **Client (untyped inputs):** parse with `schema.safeParse(value)` and fall back gracefully when `!success`. Applies to anything the type system can't vouch for — React Router `location.state` (typed `any`) and other external/untyped payloads (see `apps/cli/src/screens/chat.tsx`).
 
 ## OpenTUI gotchas
@@ -98,3 +98,4 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
 ## Other conventions
 
 - No tests. Don't add test files or test scripts unless explicitly asked.
+- Don't fire-and-forget promises with the `void` operator or a `void (async () => {…})()` IIFE. Define a named function and invoke it normally (`startSession(text)`, not `void startSession(text)`). Where a type insists on a non-promise return — a React effect cleanup, an `onSubmit: (t) => void` prop — use a block-body arrow that calls it as a statement (`() => { stop(); }`), not the `void` operator.
