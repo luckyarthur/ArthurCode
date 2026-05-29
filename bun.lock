@@ -44,8 +44,8 @@
         "zod": "^4.4.3",
       },
     },
-    "packages/db": {
-      "name": "@arthurcode/db",
+    "packages/database": {
+      "name": "@arthurcode/database",
       "version": "0.1.0",
       "dependencies": {
         "@prisma/adapter-pg": "^7.8.0",
@@ -77,7 +77,7 @@
 
     "@arthurcode/cli": ["@arthurcode/cli@workspace:apps/cli"],
 
-    "@arthurcode/db": ["@arthurcode/db@workspace:packages/db"],
+    "@arthurcode/database": ["@arthurcode/database@workspace:packages/database"],
 
     "@arthurcode/server": ["@arthurcode/server@workspace:apps/server"],
 

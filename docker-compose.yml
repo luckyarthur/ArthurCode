@@ -1,5 +1,5 @@
 # Local Postgres for development. Credentials/db all `arthurcode` to match
-# packages/db/.env's DATABASE_URL. Data persists in the named volume across
+# packages/database/.env's DATABASE_URL. Data persists in the named volume across
 # `docker compose down`/`up` (use `down -v` to wipe it).
 services:
   postgres:
