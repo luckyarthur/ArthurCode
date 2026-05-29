@@ -8,6 +8,7 @@ import { client } from "../lib/client";
 import { ScreenShell } from "../components/screen-shell";
 import { ChatMessage } from "../components/chat-message";
 import { ChatTextArea } from "../components/chat-text-area";
+import { TokenUsage } from "../components/token-usage";
 
 const chatStateSchema = z.object({ input: z.string() });
 
@@ -37,6 +38,7 @@ export function Chat() {
         )}
         {error && <text fg="red">error: {error.message}</text>}
       </scrollbox>
+      <TokenUsage />
       <ChatTextArea
         placeholder="Reply…"
         disabled={isBusy}

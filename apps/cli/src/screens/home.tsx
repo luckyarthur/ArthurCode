@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { AsciiArt } from "../components/ascii-art";
 import { ServerStatus } from "../components/server-status";
+import { TokenUsage } from "../components/token-usage";
 import { ChatTextArea } from "../components/chat-text-area";
 import { ScreenShell } from "../components/screen-shell";
 
@@ -13,6 +14,7 @@ export function Home() {
         <AsciiArt />
       </box>
       <ServerStatus />
+      <TokenUsage />
       <ChatTextArea
         onSubmit={(text) => navigate("/chat", { state: { input: text } })}
       />
