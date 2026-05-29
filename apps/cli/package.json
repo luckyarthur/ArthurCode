@@ -12,6 +12,7 @@
     "dev": "bun run --watch src/index.tsx"
   },
   "dependencies": {
+    "@ai-sdk/react": "^3.0.195",
     "@arthurcode/shared": "workspace:*",
     "@opentui/core": "^0.2.15",
     "@opentui/react": "^0.2.15",

@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
 import { logger } from 'hono/logger'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
 import { streamText } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 import { APP_NAME } from '@arthurcode/shared'
@@ -9,14 +11,18 @@ const app = new Hono()
   .get('/', (c) => c.text(`Hello from ${APP_NAME} server`))
   .get('/health', (c) => c.json({ status: 'ok' }))
   .get('/hello/:name', (c) => c.json({ message: `Hello, ${c.req.param('name')}!` }))
-  .get('/generate', (c) => {
-    const prompt = c.req.query('prompt') ?? 'Say hi in one short sentence.'
-    const result = streamText({
-      model: anthropic('claude-haiku-4-5'),
-      prompt,
-    })
-    return result.toTextStreamResponse()
-  })
+  .post(
+    '/generate',
+    zValidator('json', z.object({ prompt: z.string().min(1) })),
+    (c) => {
+      const { prompt } = c.req.valid('json')
+      const result = streamText({
+        model: anthropic('claude-haiku-4-5'),
+        prompt,
+      })
+      return result.toTextStreamResponse()
+    },
+  )
 
 export type AppType = typeof app
 
