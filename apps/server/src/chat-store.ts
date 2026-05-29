@@ -17,11 +17,13 @@ export async function persistChat(input: {
 }): Promise<void> {
   try {
     // The session is the chat id the client sends. Lazily create it on the
-    // first turn; later turns just touch it (@updatedAt bumps on update).
+    // first turn; on later turns bump updatedAt to mark last activity. We set
+    // the value explicitly because @updatedAt is skipped on an empty update
+    // payload (Prisma only auto-stamps it when the update changes something).
     await prisma.session.upsert({
       where: { id: input.sessionId },
       create: { id: input.sessionId },
-      update: {},
+      update: { updatedAt: new Date() },
     })
 
     await prisma.message.createMany({
