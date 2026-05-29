@@ -47,20 +47,26 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 
 ## Hono server (`apps/server/`)
 
-- Bun adapter: `export default { port, fetch: app.fetch }`.
-- Chain routes (`.get(...).get(...)`) so `export type AppType = typeof app` carries the full route type for typed RPC clients.
+Mirrors the CLI's entry/route-table split. Source under `src/`:
+
+- `index.ts` — entry only: wire `app` into the Bun adapter (`export default { port, fetch: app.fetch }`) and re-export `AppType`. No routing logic here.
+- `app.ts` — route table. Single source of truth; chain a `.route('/<name>', <group>)` for each route group, then `export type AppType = typeof app`. Keep the calls chained so the full route type flows into `AppType` for typed RPC clients. App-level middleware (e.g. `logger()`) lives here.
+- `routes/<group>/` — one folder per endpoint / route group, mounted under its base path in `app.ts`:
+  - `index.ts` — the route group as its own `new Hono()` sub-app. Paths are **relative to the mount point** (`.get('/')` on a group mounted at `/health` is `GET /health`). Chain handlers off the `new Hono()` so the exported type carries RPC inference.
+  - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
+- Examples to copy: `routes/chat/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
 ## RPC between apps
 
 - All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.
 - Prefer `c.json({...})` on the server over `c.text(...)`. JSON lets the response shape flow into `await res.json()` on the client with full type inference; `c.text(...)` collapses to `Promise<string>` with no field info. Reserve `c.text(...)` for routes that are *meant* to be opened directly in a browser as plain text.
-- Adding a new endpoint: chain a `.get(...)` / `.post(...)` onto the server's `app`. `AppType` updates automatically; the client gains the typed method (e.g., `client.newroute.$get()`) with no extra wiring.
+- Adding a new endpoint: create `routes/<name>/` (copy `routes/chat/` or `routes/health/`) and chain a `.route('/<name>', <group>)` onto the server's `app` in `app.ts`. `AppType` updates automatically; the client gains the typed methods (e.g., `client.newroute.$get()`) with no extra wiring.
 - When you need a route's URL as a value (display, copy-to-clipboard, redirect targets, logging), derive it from the typed client: `client.<route>.$url()`. Do **not** read `process.env.SERVER_URL`, concatenate base URLs by hand, or hardcode strings. The base URL lives in exactly one place (`apps/cli/src/lib/client.ts`); `$url()` keeps every consumer in sync with it automatically.
 
 ## Validation
 
 - Validate data crossing a trust boundary with **Zod schemas**, never an unchecked `as` cast — a cast lies to the type checker, a schema verifies at runtime and narrows the type honestly. `zod` is a dependency of both `apps/server` and `apps/cli`.
-- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')` (see `apps/server/src/index.ts`).
+- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/chat/`).
 - **Client (untyped inputs):** parse with `schema.safeParse(value)` and fall back gracefully when `!success`. Applies to anything the type system can't vouch for — React Router `location.state` (typed `any`) and other external/untyped payloads (see `apps/cli/src/screens/chat.tsx`).
 
 ## OpenTUI gotchas
