@@ -41,7 +41,7 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 ## Routing
 
 - React Router v7 with `createMemoryRouter` (no URL bar — appropriate for terminal context).
-- Routes nest under `RootLayout` (`layouts/root-layout.tsx`). The catch-all `path: "*"` renders `NotFound`.
+- Routes nest under `RootLayout` (`layouts/root-layout.tsx`). Currently the only route is the index `Home` screen.
 - To add a screen: create `screens/<name>.tsx`, register it in `router.tsx`, done.
 - Navigate **programmatically** from inside a screen with `useNavigate` from `react-router`. Do NOT bake global keyboard shortcuts into the layout — they conflict with focused inputs (e.g., `<textarea>` swallows numeric keystrokes).
 
