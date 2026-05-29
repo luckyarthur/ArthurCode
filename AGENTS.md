@@ -53,10 +53,15 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 ## RPC between apps
 
 - All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.
-  - **Exception:** the AI SDK's `useCompletion` (the `/llm` screen) manages its own `fetch` and can't use the `hc` client for the request. Keep its URL derived from the client — `api: client.generate.$url().toString()` — so the base URL stays centralized, but the request itself bypasses typed RPC. This is the only sanctioned exception; don't introduce raw `fetch` elsewhere.
 - Prefer `c.json({...})` on the server over `c.text(...)`. JSON lets the response shape flow into `await res.json()` on the client with full type inference; `c.text(...)` collapses to `Promise<string>` with no field info. Reserve `c.text(...)` for routes that are *meant* to be opened directly in a browser as plain text.
 - Adding a new endpoint: chain a `.get(...)` / `.post(...)` onto the server's `app`. `AppType` updates automatically; the client gains the typed method (e.g., `client.newroute.$get()`) with no extra wiring.
 - When you need a route's URL as a value (display, copy-to-clipboard, redirect targets, logging), derive it from the typed client: `client.<route>.$url()`. Do **not** read `process.env.SERVER_URL`, concatenate base URLs by hand, or hardcode strings. The base URL lives in exactly one place (`apps/cli/src/lib/client.ts`); `$url()` keeps every consumer in sync with it automatically.
+
+## Validation
+
+- Validate data crossing a trust boundary with **Zod schemas**, never an unchecked `as` cast — a cast lies to the type checker, a schema verifies at runtime and narrows the type honestly. `zod` is a dependency of both `apps/server` and `apps/cli`.
+- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')` (see `apps/server/src/index.ts`).
+- **Client (untyped inputs):** parse with `schema.safeParse(value)` and fall back gracefully when `!success`. Applies to anything the type system can't vouch for — React Router `location.state` (typed `any`) and other external/untyped payloads (see `apps/cli/src/screens/chat.tsx`).
 
 ## OpenTUI gotchas
 
