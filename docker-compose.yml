@@ -1,0 +1,23 @@
+# Local Postgres for development. Credentials/db all `arthurcode` to match
+# packages/db/.env's DATABASE_URL. Data persists in the named volume across
+# `docker compose down`/`up` (use `down -v` to wipe it).
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: arthurcode
+      POSTGRES_PASSWORD: arthurcode
+      POSTGRES_DB: arthurcode
+    ports:
+      - "5432:5432"
+    volumes:
+      - arthurcode-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arthurcode -d arthurcode"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  arthurcode-pgdata:

@@ -1,0 +1,44 @@
+// Prisma schema for the conversation store. Datasource URL lives in
+// prisma.config.ts (Prisma 7), not here. The generated client is emitted to
+// ../generated and is git-ignored — run `bunx --bun prisma generate` to rebuild
+// it (the package's postinstall does this automatically on a fresh clone).
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+// Mirrors the AI SDK UIMessage role union ('system' | 'user' | 'assistant').
+enum Role {
+  system
+  user
+  assistant
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  title     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  messages  Message[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      Role
+  // The UIMessage `parts` array is a deep, evolving discriminated union that the
+  // server treats as opaque (validated via the SDK). Stored as jsonb rather than
+  // modelled relationally so the schema doesn't have to track the SDK's shape.
+  parts     Json
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  // Ordering within a session is by createdAt; index it for fast history reads.
+  @@index([sessionId, createdAt])
+}
