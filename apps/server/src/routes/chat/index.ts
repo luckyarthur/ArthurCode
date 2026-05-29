@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { streamText, convertToModelMessages, tool, stepCountIs } from 'ai'
 import { z } from 'zod'
 import { chatProvider } from '../../models'
+import { recordUsage } from '../../usage-log'
 import { chatRequestSchema } from './schema'
 
 // A tiny, deterministic tool so the CLI's ChatMessage can be exercised end to
@@ -45,6 +46,16 @@ export const chat = new Hono().post(
       // the tool call; this lets it feed the result back and answer in text.
       stopWhen: stepCountIs(5),
       providerOptions,
+      // Fire-and-forget local token audit. `totalUsage` aggregates every step,
+      // so multi-step tool calls are counted in full. recordUsage swallows its
+      // own errors, so a failed write never affects the streamed response.
+      onFinish: ({ totalUsage }) => {
+        void recordUsage({
+          provider: model.provider,
+          model: model.modelId,
+          usage: totalUsage,
+        })
+      },
     })
     return result.toUIMessageStreamResponse()
   },
