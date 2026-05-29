@@ -12,7 +12,10 @@
     "dev:server": "bun --filter=@arthurcode/server dev",
     "cli": "cd apps/cli && bun run start",
     "dev:cli": "cd apps/cli && bun run dev",
-    "check": "bunx tsc -p packages/shared && bunx tsc -p packages/database && bunx tsc -p apps/server && bunx tsc -p apps/cli"
+    "check": "bunx tsc -p packages/shared && bunx tsc -p packages/database && bunx tsc -p apps/server && bunx tsc -p apps/cli",
+    "db:generate": "bun --filter=@arthurcode/database db:generate",
+    "db:push": "bun --filter=@arthurcode/database db:push",
+    "db:studio": "bun --filter=@arthurcode/database db:studio"
   },
   "devDependencies": {
     "@types/bun": "latest",
