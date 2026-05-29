@@ -6,6 +6,12 @@
       "sourceType": "github",
       "skillPath": "skills/ai-sdk/SKILL.md",
       "computedHash": "b1033ddc9773edad5d0712ff2d55b90e71e1eac8a93c98298d11ab4699fdc2f7"
+    },
+    "prisma-database-setup": {
+      "source": "prisma/skills",
+      "sourceType": "github",
+      "skillPath": "prisma-database-setup/SKILL.md",
+      "computedHash": "46d2dc2f9c968722376bbb6a1a1389c82bd7cceb5973ac1486c54890514b8959"
     }
   }
 }
