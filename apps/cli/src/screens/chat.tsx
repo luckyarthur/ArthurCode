@@ -5,7 +5,7 @@ import { DefaultChatTransport } from "ai";
 import { TextAttributes } from "@opentui/core";
 import { z } from "zod";
 import { client } from "../lib/client";
-import { ChatShell } from "../components/chat-shell";
+import { ScreenShell } from "../components/screen-shell";
 import { ChatMessage } from "../components/chat-message";
 import { ChatTextArea } from "../components/chat-text-area";
 
@@ -27,20 +27,21 @@ export function Chat() {
   const isBusy = status === "submitted" || status === "streaming";
 
   return (
-    <ChatShell
-      footer={
-        <ChatTextArea
-          placeholder="Reply…"
-          disabled={isBusy}
-          onSubmit={(text) => void sendMessage({ text })}
-        />
-      }
-    >
-      {messages.map((message) => (
-        <ChatMessage key={message.id} message={message} />
-      ))}
-      {status === "submitted" && <text attributes={TextAttributes.DIM}>…</text>}
-      {error && <text fg="red">error: {error.message}</text>}
-    </ChatShell>
+    <ScreenShell>
+      <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
+        {messages.map((message) => (
+          <ChatMessage key={message.id} message={message} />
+        ))}
+        {status === "submitted" && (
+          <text attributes={TextAttributes.DIM}>…</text>
+        )}
+        {error && <text fg="red">error: {error.message}</text>}
+      </scrollbox>
+      <ChatTextArea
+        placeholder="Reply…"
+        disabled={isBusy}
+        onSubmit={(text) => void sendMessage({ text })}
+      />
+    </ScreenShell>
   );
 }
