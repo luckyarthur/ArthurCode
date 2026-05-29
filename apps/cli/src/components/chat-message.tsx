@@ -4,8 +4,14 @@ import {
   isReasoningUIPart,
   isTextUIPart,
   isToolUIPart,
+  type DynamicToolUIPart,
+  type ReasoningUIPart,
+  type TextUIPart,
+  type ToolUIPart,
   type UIMessage,
 } from "ai";
+
+type ToolPartUnion = ToolUIPart | DynamicToolUIPart;
 
 export function ChatMessage({ message }: { message: UIMessage }) {
   return (
@@ -21,39 +27,42 @@ export function ChatMessage({ message }: { message: UIMessage }) {
 }
 
 function MessagePart({ part }: { part: UIMessage["parts"][number] }) {
-  if (isTextUIPart(part)) return <TextPart text={part.text} />;
-  if (isReasoningUIPart(part)) return <ReasoningPart text={part.text} />;
+  if (isTextUIPart(part)) return <TextPart part={part} />;
+  if (isReasoningUIPart(part)) return <ReasoningPart part={part} />;
   if (isToolUIPart(part)) {
-    const name = getToolName(part);
     return part.state === "output-error" ? (
-      <ToolErrorPart name={name} error={part.errorText} />
+      <ToolErrorPart part={part} />
     ) : (
-      <ToolPart name={name} state={part.state} />
+      <ToolPart part={part} />
     );
   }
   return null;
 }
 
-function TextPart({ text }: { text: string }) {
-  return <text>{text}</text>;
+function TextPart({ part }: { part: TextUIPart }) {
+  return <text>{part.text}</text>;
 }
 
-function ReasoningPart({ text }: { text: string }) {
-  return <text attributes={TextAttributes.DIM}>{text}</text>;
+function ReasoningPart({ part }: { part: ReasoningUIPart }) {
+  return <text attributes={TextAttributes.DIM}>{part.text}</text>;
 }
 
-function ToolPart({ name, state }: { name: string; state: string }) {
+function ToolPart({ part }: { part: ToolPartUnion }) {
   return (
     <text attributes={TextAttributes.DIM}>
-      [{name}] {state}
+      [{getToolName(part)}] {part.state}
     </text>
   );
 }
 
-function ToolErrorPart({ name, error }: { name: string; error: string }) {
+function ToolErrorPart({
+  part,
+}: {
+  part: Extract<ToolPartUnion, { state: "output-error" }>;
+}) {
   return (
     <text fg="red">
-      [{name}] {error}
+      [{getToolName(part)}] {part.errorText}
     </text>
   );
 }
