@@ -56,6 +56,13 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
 - Examples to copy: `routes/chat/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
+## LLM providers (`apps/server/src/models.ts`)
+
+- `models.ts` is the single source of truth for which LLM the `/chat` route talks to. It holds a `providers` registry (one entry per provider we have a key for) and `chatProvider()`, which picks one at runtime from the `LLM_PROVIDER` env var (defaults to `google`). Routes call `chatProvider()` and stay provider-agnostic — never instantiate `anthropic(...)`/`google(...)` inside a route.
+- Each registry entry is `{ model, providerOptions }`. `providerOptions` is per-provider request config (e.g. extended thinking) passed straight through to `streamText`; type each block with the provider's own options type via `satisfies` (`GoogleLanguageModelOptions`, `AnthropicLanguageModelOptions`) so a typo is a compile error.
+- **API keys never live in code or git.** Each `@ai-sdk/<provider>` SDK reads its key from a conventional env var (`GOOGLE_GENERATIVE_AI_API_KEY`, `ANTHROPIC_API_KEY`). Put the real key in `apps/server/.env` (gitignored); document every var in the committed `apps/server/.env.example`. On a fresh clone: `cp apps/server/.env.example apps/server/.env` and fill in the key for your chosen provider.
+- Add a provider: `bun add @ai-sdk/<provider>` (in `apps/server`), add an entry to the `providers` registry, and document its key var in `.env.example`. No route changes needed.
+
 ## RPC between apps
 
 - All server↔CLI traffic goes through Hono's typed RPC client at `apps/cli/src/lib/client.ts` (`hc<AppType>(...)`). Do **not** call our own server with raw `fetch` — the typed client is already wired up and gives end-to-end type inference for free.

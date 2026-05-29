@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { streamText, convertToModelMessages, tool, stepCountIs } from 'ai'
-import { anthropic, type AnthropicLanguageModelOptions } from '@ai-sdk/anthropic'
 import { z } from 'zod'
+import { chatProvider } from '../../models'
 import { chatRequestSchema } from './schema'
 
 // A tiny, deterministic tool so the CLI's ChatMessage can be exercised end to
@@ -36,18 +36,15 @@ export const chat = new Hono().post(
   zValidator('json', chatRequestSchema),
   async (c) => {
     const { messages } = c.req.valid('json')
+    const { model, providerOptions } = chatProvider()
     const result = streamText({
-      model: anthropic('claude-haiku-4-5'),
+      model,
       messages: await convertToModelMessages(messages),
       tools: { weather },
       // Without a stop condition streamText runs a single step and halts after
       // the tool call; this lets it feed the result back and answer in text.
       stopWhen: stepCountIs(5),
-      providerOptions: {
-        anthropic: {
-          thinking: { type: 'enabled', budgetTokens: 2000 },
-        } satisfies AnthropicLanguageModelOptions,
-      },
+      providerOptions,
     })
     return result.toUIMessageStreamResponse()
   },
