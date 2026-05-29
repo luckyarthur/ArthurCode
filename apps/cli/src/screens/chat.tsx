@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router";
+import { useEffect } from "react";
+import { useLocation, useParams } from "react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { TextAttributes } from "@opentui/core";
@@ -13,16 +13,28 @@ import { TokenUsage } from "../components/token-usage";
 const chatStateSchema = z.object({ input: z.string() });
 
 export function Chat() {
+  // The session id is the /sessions/:id route param, minted by the server when
+  // Home created the session. The route guarantees it at runtime; the guard
+  // keeps the types honest and fails loudly if the route table ever drifts.
+  const { id } = useParams();
+  if (!id) return <text fg="red">error: missing session id</text>;
+  return <SessionChat sessionId={id} />;
+}
+
+function SessionChat({ sessionId }: { sessionId: string }) {
   const parsed = chatStateSchema.safeParse(useLocation().state);
   const initialInput = parsed.success ? parsed.data.input : "";
 
-  // One session id per chat screen, generated once. The transport sends it as
-  // the request body `id`, which the server persists as the Session key.
-  const [sessionId] = useState(() => crypto.randomUUID());
-
   const { messages, sendMessage, status, error, stop } = useChat({
     id: sessionId,
-    transport: new DefaultChatTransport({ api: client.chat.$url().toString() }),
+    // Point the transport at this session's own message endpoint. Deriving the
+    // URL from the typed client keeps the base URL in one place and stamps the
+    // path param without hand-built strings.
+    transport: new DefaultChatTransport({
+      api: client.sessions[":id"].messages
+        .$url({ param: { id: sessionId } })
+        .toString(),
+    }),
   });
 
   useEffect(() => {

@@ -16,10 +16,12 @@ export async function persistChat(input: {
   messages: UIMessage[]
 }): Promise<void> {
   try {
-    // The session is the chat id the client sends. Lazily create it on the
-    // first turn; on later turns bump updatedAt to mark last activity. We set
-    // the value explicitly because @updatedAt is skipped on an empty update
-    // payload (Prisma only auto-stamps it when the update changes something).
+    // The session row is normally created up front by `POST /sessions`, so this
+    // upsert lands on the update branch and bumps updatedAt to mark last
+    // activity; the create branch is a safety net if the row is somehow missing.
+    // We set updatedAt explicitly because @updatedAt is skipped on an empty
+    // update payload (Prisma only auto-stamps it when the update changes
+    // something).
     await prisma.session.upsert({
       where: { id: input.sessionId },
       create: { id: input.sessionId },
