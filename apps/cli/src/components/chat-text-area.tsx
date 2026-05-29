@@ -1,33 +1,38 @@
 import { useRef } from "react";
 import { TextAttributes, type TextareaRenderable } from "@opentui/core";
-import { useNavigate } from "react-router";
 
-export function PromptArea() {
-  const navigate = useNavigate();
+interface ChatTextAreaProps {
+  onSubmit: (text: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+export function ChatTextArea({
+  onSubmit,
+  placeholder = "Ask anything…",
+  disabled,
+}: ChatTextAreaProps) {
   const ref = useRef<TextareaRenderable>(null);
+
+  const submit = () => {
+    if (disabled) return;
+    const text = ref.current?.plainText.trim();
+    if (!text) return;
+    onSubmit(text);
+    ref.current?.clear();
+  };
 
   return (
     <box flexDirection="column" gap={1} width="100%">
-      <box
-        border
-        borderStyle="rounded"
-        flexDirection="row"
-        paddingLeft={1}
-        paddingRight={1}
-        gap={1}
-      >
+      <box border flexDirection="row" paddingX={1} gap={1}>
         <text>{">"}</text>
         <textarea
           ref={ref}
-          placeholder="Ask anything..."
+          placeholder={placeholder}
           height={3}
           flexGrow={1}
           focused
-          onSubmit={() =>
-            navigate("/chat", {
-              state: { input: ref.current?.plainText ?? "" },
-            })
-          }
+          onSubmit={submit}
           keyBindings={[
             { name: "return", action: "submit" },
             { name: "kpenter", action: "submit" },
