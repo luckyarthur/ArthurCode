@@ -1,34 +1,27 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { streamText, convertToModelMessages, tool, stepCountIs } from 'ai'
-import { z } from 'zod'
+import { streamText, convertToModelMessages, stepCountIs } from 'ai'
 import { prisma } from '@arthurcode/database'
 import { chatProvider } from '../../models'
+import { agentTools } from '../../agent-tools'
 import { recordUsage } from '../../usage-log'
 import { persistChat } from '../../chat-store'
 import { sessionParamSchema, sendMessagesSchema } from './schema'
 
-// A tiny, deterministic tool so the CLI's ChatMessage can be exercised end to
-// end: a known city streams through input-streaming → input-available →
-// output-available, while an unknown city throws and surfaces as output-error.
-const weather = tool({
-  description:
-    'Get the current temperature for a city. Only a few cities have a ' +
-    'station; any other city throws.',
-  inputSchema: z.object({
-    city: z.string().describe('City name, e.g. "Tokyo"'),
-  }),
-  execute: async ({ city }) => {
-    const stations: Record<string, number> = {
-      tokyo: 17,
-      london: 11,
-      'são paulo': 24,
-    }
-    const celsius = stations[city.toLowerCase()]
-    if (celsius === undefined) throw new Error(`No weather station for "${city}"`)
-    return { city, celsius }
-  },
-})
+// System prompt that turns the chat into a basic coding agent. The file tools
+// are declared here (schema only) but execute on the CLI, against the directory
+// the user launched it from; the guardrail there confines every operation to
+// that directory, so the model is told it cannot reach anything outside it.
+const SYSTEM_PROMPT = [
+  'You are a coding agent operating inside the user\'s current working directory.',
+  'Use the file tools to inspect and modify the project:',
+  '- read_file / list_directory to understand the code before changing it,',
+  '- write_file to create or overwrite a file,',
+  '- edit_file (preferred) for targeted changes to an existing file.',
+  'All paths are relative to the working directory, and nothing outside it is',
+  'reachable — a path that escapes it is rejected. Read a file before editing it,',
+  'and keep edits minimal. Briefly explain what you did after using tools.',
+].join('\n')
 
 // A route group is a self-contained Hono sub-app, mounted at `/sessions` in
 // `app.ts`, so paths here are relative to that mount. Keep handlers chained off
@@ -56,11 +49,13 @@ export const sessions = new Hono()
       const { model, providerOptions } = chatProvider()
       const result = streamText({
         model,
+        system: SYSTEM_PROMPT,
         messages: await convertToModelMessages(messages),
-        tools: { weather },
-        // Without a stop condition streamText runs a single step and halts after
-        // the tool call; this lets it feed the result back and answer in text.
-        stopWhen: stepCountIs(5),
+        tools: agentTools,
+        // Each tool call is one step; a coding turn can chain many (read, then
+        // edit, then read again, …). Bound the loop generously so a single turn
+        // can do real work but still terminates.
+        stopWhen: stepCountIs(25),
         providerOptions,
         // Fire-and-forget local token audit. `totalUsage` aggregates every step,
         // so multi-step tool calls are counted in full. recordUsage swallows its

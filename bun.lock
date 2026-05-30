@@ -61,6 +61,9 @@
     "packages/shared": {
       "name": "@arthurcode/shared",
       "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
     },
   },
   "packages": {
