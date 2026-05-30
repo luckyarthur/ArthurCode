@@ -4,7 +4,8 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 // The working directory is anchored once, at module load, to the directory the
 // CLI was launched from. Every file tool resolves its path through
 // `resolveWithinCwd`, which is the single guardrail keeping the agent inside
-// this directory.
+// this directory. This module is part of the package's runtime entrypoint and
+// must never be pulled into the (filesystem-less) server's import graph.
 const ROOT = process.cwd();
 // realpath(ROOT) so the symlink comparison below is apples-to-apples even when
 // the launch directory is itself reached through a symlink (e.g. /tmp on macOS).

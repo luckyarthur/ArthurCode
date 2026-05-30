@@ -1,8 +1,8 @@
-import type { EditFileInput, EditFileOutput } from "@arthurcode/shared";
-import { resolveWithinCwd } from "./cwd";
+import type { EditFileInput, EditFileOutput } from "./schema";
+import { resolveWithinCwd } from "../cwd";
 
 function countOccurrences(haystack: string, needle: string): number {
-  // needle is guaranteed non-empty by the shared schema (min length 1), so
+  // needle is guaranteed non-empty by the schema (min length 1), so
   // split().length - 1 is a safe occurrence count.
   return haystack.split(needle).length - 1;
 }

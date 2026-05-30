@@ -1,5 +1,5 @@
-import type { ReadFileInput, ReadFileOutput } from "@arthurcode/shared";
-import { resolveWithinCwd } from "./cwd";
+import type { ReadFileInput, ReadFileOutput } from "./schema";
+import { resolveWithinCwd } from "../cwd";
 
 // Refuse to read very large files — they blow up the model's context and are
 // rarely what's wanted. The model sees the thrown message and can adapt.

@@ -17,6 +17,7 @@
       },
       "dependencies": {
         "@ai-sdk/react": "^3.0.195",
+        "@arthurcode/agent-tools": "workspace:*",
         "@arthurcode/shared": "workspace:*",
         "@opentui/core": "^0.2.15",
         "@opentui/react": "^0.2.15",
@@ -37,11 +38,18 @@
       "dependencies": {
         "@ai-sdk/anthropic": "^3.0.80",
         "@ai-sdk/google": "^3.0.80",
+        "@arthurcode/agent-tools": "workspace:*",
         "@arthurcode/database": "workspace:*",
-        "@arthurcode/shared": "workspace:*",
         "@hono/zod-validator": "^0.8.0",
         "ai": "^6.0.191",
         "hono": "^4.12.21",
+        "zod": "^4.4.3",
+      },
+    },
+    "packages/agent-tools": {
+      "name": "@arthurcode/agent-tools",
+      "version": "0.1.0",
+      "dependencies": {
         "zod": "^4.4.3",
       },
     },
@@ -61,9 +69,6 @@
     "packages/shared": {
       "name": "@arthurcode/shared",
       "version": "0.1.0",
-      "dependencies": {
-        "zod": "^4.4.3",
-      },
     },
   },
   "packages": {
@@ -78,6 +83,8 @@
     "@ai-sdk/provider-utils": ["@ai-sdk/provider-utils@4.0.27", "", { "dependencies": { "@ai-sdk/provider": "3.0.10", "@standard-schema/spec": "^1.1.0", "eventsource-parser": "^3.0.8" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-ubkAJ+xODouwtmN1tYlvTPphH1hPOBfZaEQe8U7skGvFAnIRs9PPpsq57bC2+Ky/MB4yzhd6YOsxTAx9sGpazw=="],
 
     "@ai-sdk/react": ["@ai-sdk/react@3.0.195", "", { "dependencies": { "@ai-sdk/provider-utils": "4.0.27", "ai": "6.0.193", "swr": "^2.2.5", "throttleit": "2.1.0" }, "peerDependencies": { "react": "^18 || ~19.0.1 || ~19.1.2 || ^19.2.1" } }, "sha512-+yIH84d4bBNzLKfaDDf4EocEH0XQKKNwNShxbrz5xAiJMNIPnWVWT9cyrSerYaGH3iNVS/g2io42PE4HNbc4RA=="],
+
+    "@arthurcode/agent-tools": ["@arthurcode/agent-tools@workspace:packages/agent-tools"],
 
     "@arthurcode/cli": ["@arthurcode/cli@workspace:apps/cli"],
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// Shared schema for the `list_directory` tool. Lists the immediate entries of a
-// directory (non-recursive). `path` defaults to the working directory itself.
+// Lists the immediate entries of a directory (non-recursive). `path` defaults to
+// the working directory itself.
 export const listDirectoryInputSchema = z.object({
   path: z
     .string()

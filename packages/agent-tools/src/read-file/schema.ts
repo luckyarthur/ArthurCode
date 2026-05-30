@@ -1,12 +1,9 @@
 import { z } from "zod";
 
-// Shared schema for the `read_file` tool. Pure Zod — no Node imports — so the
-// same definition is safe to import on the remote server (which only declares
-// the tool) and in the CLI (which executes it against the local filesystem).
+// Pure Zod — no Node imports — so this file is safe to import on the remote
+// server (which only declares the tool) as well as the CLI (which executes it).
 export const readFileInputSchema = z.object({
-  path: z
-    .string()
-    .describe("File path relative to the working directory."),
+  path: z.string().describe("File path relative to the working directory."),
 });
 
 export const readFileOutputSchema = z.object({

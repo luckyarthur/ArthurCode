@@ -1,17 +1,19 @@
-import {
-  readFileToolDef,
-  writeFileToolDef,
-  editFileToolDef,
-  listDirectoryToolDef,
-} from "@arthurcode/shared";
-import { readFile } from "./read-file";
-import { writeFile } from "./write-file";
-import { editFile } from "./edit-file";
-import { listDirectory } from "./list-directory";
+// Runtime entrypoint — the package's "./runtime" export. Pulls in Node/Bun and
+// the cwd guardrail, so ONLY the CLI imports this; the server stays on the "."
+// (schemas) export and never loads filesystem code.
+
+import { readFileToolDef } from "./read-file/schema";
+import { writeFileToolDef } from "./write-file/schema";
+import { editFileToolDef } from "./edit-file/schema";
+import { listDirectoryToolDef } from "./list-directory/schema";
+import { readFile } from "./read-file/runtime";
+import { writeFile } from "./write-file/runtime";
+import { editFile } from "./edit-file/runtime";
+import { listDirectory } from "./list-directory/runtime";
 
 // One handler per tool name. Each re-validates the model-supplied input against
-// the shared inputSchema before running its executor — the wire is a trust
-// boundary (AGENTS.md), so we parse rather than cast. Pairing the schema with
+// the tool's inputSchema before running its executor — the wire is a trust
+// boundary (AGENTS.md), so we parse rather than cast. Pairing each schema with
 // its executor here keeps `executeTool` a plain dispatch + uniform error path.
 const handlers: Record<string, (rawInput: unknown) => Promise<unknown>> = {
   [readFileToolDef.name]: (raw) => readFile(readFileToolDef.inputSchema.parse(raw)),

@@ -1,12 +1,9 @@
 import { z } from "zod";
 
-// Shared schema for the `edit_file` tool. A targeted find-and-replace within an
-// existing file. `old_string` must match exactly; it must be unique unless
-// `replace_all` is set.
+// A targeted find-and-replace within an existing file. `old_string` must match
+// exactly; it must be unique unless `replace_all` is set.
 export const editFileInputSchema = z.object({
-  path: z
-    .string()
-    .describe("File path relative to the working directory."),
+  path: z.string().describe("File path relative to the working directory."),
   old_string: z
     .string()
     .min(1)

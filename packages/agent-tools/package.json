@@ -1,0 +1,14 @@
+{
+  "name": "@arthurcode/agent-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/schemas.ts",
+  "exports": {
+    ".": "./src/schemas.ts",
+    "./runtime": "./src/runtime.ts"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  }
+}

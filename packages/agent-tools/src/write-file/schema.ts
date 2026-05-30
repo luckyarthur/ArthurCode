@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Shared schema for the `write_file` tool. Creates or overwrites a file.
 export const writeFileInputSchema = z.object({
   path: z
     .string()

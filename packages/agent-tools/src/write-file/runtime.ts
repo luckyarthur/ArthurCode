@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { WriteFileInput, WriteFileOutput } from "@arthurcode/shared";
-import { resolveWithinCwd } from "./cwd";
+import type { WriteFileInput, WriteFileOutput } from "./schema";
+import { resolveWithinCwd } from "../cwd";
 
 export async function writeFile(
   input: WriteFileInput,
