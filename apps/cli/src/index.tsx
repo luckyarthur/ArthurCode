@@ -5,3 +5,29 @@ import { router } from "./router";
 
 const renderer = await createCliRenderer();
 createRoot(renderer).render(<RouterProvider router={router} />);
+
+// OpenTUI puts the terminal into raw mode with mouse tracking enabled. It
+// restores that on Ctrl-C and on its exit signals (SIGINT/SIGTERM/…) by calling
+// renderer.destroy(), but its uncaughtException/unhandledRejection handler only
+// *logs* — it never tears the renderer down. So a stray crash (e.g. a rejected
+// server call while the backend is down) would leave the terminal in raw mode
+// with mouse reporting still on, spewing escape codes like `35;43;22M` at the
+// shell. Restore the terminal on those crash paths before exiting.
+//
+// Calling process.exit after renderer.destroy() is the OpenTUI-sanctioned exit
+// for a fatal error (see the OpenTUI skill's core/gotchas.md): destroy() first
+// returns the terminal to a clean state, so this isn't a bare process.exit. We
+// must exit explicitly because our background pollers keep the event loop alive,
+// so destroy() alone would leave a half-dead process behind.
+function restoreTerminalAndExit(error: unknown): never {
+  if (!renderer.isDestroyed) renderer.destroy();
+  console.error(error);
+  process.exit(1);
+}
+
+process.on("uncaughtException", (error) => {
+  restoreTerminalAndExit(error);
+});
+process.on("unhandledRejection", (reason) => {
+  restoreTerminalAndExit(reason);
+});
