@@ -1,27 +1,10 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { streamText, convertToModelMessages, stepCountIs } from 'ai'
+import { convertToModelMessages } from 'ai'
 import { prisma } from '@arthurcode/database'
-import { chatProvider } from '../../models'
-import { agentTools } from '../../agent-tools'
-import { recordUsage } from '../../usage-log'
+import { chatAgent } from '../../agent'
 import { persistChat } from '../../chat-store'
 import { sessionParamSchema, sendMessagesSchema } from './schema'
-
-// System prompt that turns the chat into a basic coding agent. The file tools
-// are declared here (schema only) but execute on the CLI, against the directory
-// the user launched it from; the guardrail there confines every operation to
-// that directory, so the model is told it cannot reach anything outside it.
-const SYSTEM_PROMPT = [
-  'You are a coding agent operating inside the user\'s current working directory.',
-  'Use the file tools to inspect and modify the project:',
-  '- read_file / list_directory to understand the code before changing it,',
-  '- write_file to create or overwrite a file,',
-  '- edit_file (preferred) for targeted changes to an existing file.',
-  'All paths are relative to the working directory, and nothing outside it is',
-  'reachable — a path that escapes it is rejected. Read a file before editing it,',
-  'and keep edits minimal. Briefly explain what you did after using tools.',
-].join('\n')
 
 // A route group is a self-contained Hono sub-app, mounted at `/sessions` in
 // `app.ts`, so paths here are relative to that mount. Keep handlers chained off
@@ -46,27 +29,12 @@ export const sessions = new Hono()
     async (c) => {
       const { id: sessionId } = c.req.valid('param')
       const { messages } = c.req.valid('json')
-      const { model, providerOptions } = chatProvider()
-      const result = streamText({
-        model,
-        system: SYSTEM_PROMPT,
+      // The agent (agent.ts) owns the model, instructions, tool set, step bound,
+      // and usage logging. `stream` returns a promise, so await it before turning
+      // it into the streamed response. Tools have no `execute`, so each call
+      // streams to the CLI for client-side execution exactly as before.
+      const result = await chatAgent().stream({
         messages: await convertToModelMessages(messages),
-        tools: agentTools,
-        // Each tool call is one step; a coding turn can chain many (read, then
-        // edit, then read again, …). Bound the loop generously so a single turn
-        // can do real work but still terminates.
-        stopWhen: stepCountIs(25),
-        providerOptions,
-        // Fire-and-forget local token audit. `totalUsage` aggregates every step,
-        // so multi-step tool calls are counted in full. recordUsage swallows its
-        // own errors, so a failed write never affects the streamed response.
-        onFinish: ({ totalUsage }) => {
-          recordUsage({
-            provider: model.provider,
-            model: model.modelId,
-            usage: totalUsage,
-          })
-        },
       })
       return result.toUIMessageStreamResponse({
         // Persistence mode: originalMessages gives onFinish the full, merged
