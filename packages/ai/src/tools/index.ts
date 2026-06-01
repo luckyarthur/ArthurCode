@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { tool, type ToolSet } from "ai";
 
-// Schema entrypoint — the package's "." export. Pure Zod, no Node imports, so it
-// is safe to import on the remote (filesystem-less) server, which only declares
-// the tools. The CLI's runtime imports these too, to re-validate input before
-// executing. This is the single source of truth for tool names and shapes.
+// Server-safe tools entrypoint (the package's "." chain via agent.ts, and the
+// "./tools" export). Pure Zod + the AI SDK's tool() wrapper — no Node imports —
+// so it is safe to load on the remote (filesystem-less) server, which only
+// declares the tools. The CLI's runtime (./runtime) imports the schemas too, to
+// re-validate input before executing. This is the single source of truth for
+// tool names and shapes.
 
 /* ----------------------------------- read_file ---------------------------------- */
 
@@ -133,15 +136,46 @@ export const listDirectoryToolDef = {
 export type ListDirectoryInput = z.infer<typeof listDirectoryInputSchema>;
 export type ListDirectoryOutput = z.infer<typeof listDirectoryOutputSchema>;
 
-/* ------------------------------------ registry ---------------------------------- */
+/* ------------------------------------ tool set ---------------------------------- */
 
-// Keyed by tool name so consumers can iterate the set in one place. Keys are the
-// wire names the model emits (and become `tool-<name>` UIMessage parts).
-export const fileTools = {
-  read_file: readFileToolDef,
-  write_file: writeFileToolDef,
-  edit_file: editFileToolDef,
-  list_directory: listDirectoryToolDef,
-} as const;
+// The agent's ToolSet as the SERVER sees it: schema only, NO `execute`. A tool
+// without `execute` is never run on the server — the SDK streams the call to the
+// CLI as a `tool-<name>` UIMessage part, the CLI runs it against the user's
+// filesystem (see ./runtime), and the result comes back on the next request.
+//
+// Each tool() is built once here with a concrete schema (passing a *union* of
+// schemas through a single tool() call collapses inference to
+// `FlexibleSchema<never>`), then aggregated into `agentTools`. The aggregate is
+// typed with `satisfies ToolSet` rather than an `: ToolSet` annotation, which
+// would widen it to `Record<string, Tool>` and erase the per-tool types that
+// `InferAgentUIMessage` needs to type each `tool-<name>` part.
+export const readFileTool = tool({
+  description: readFileToolDef.description,
+  inputSchema: readFileInputSchema,
+  outputSchema: readFileOutputSchema,
+});
 
-export type FileToolName = keyof typeof fileTools;
+export const writeFileTool = tool({
+  description: writeFileToolDef.description,
+  inputSchema: writeFileInputSchema,
+  outputSchema: writeFileOutputSchema,
+});
+
+export const editFileTool = tool({
+  description: editFileToolDef.description,
+  inputSchema: editFileInputSchema,
+  outputSchema: editFileOutputSchema,
+});
+
+export const listDirectoryTool = tool({
+  description: listDirectoryToolDef.description,
+  inputSchema: listDirectoryInputSchema,
+  outputSchema: listDirectoryOutputSchema,
+});
+
+export const agentTools = {
+  read_file: readFileTool,
+  write_file: writeFileTool,
+  edit_file: editFileTool,
+  list_directory: listDirectoryTool,
+} satisfies ToolSet;

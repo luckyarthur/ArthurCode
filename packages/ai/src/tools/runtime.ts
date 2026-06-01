@@ -1,7 +1,8 @@
-// Runtime entrypoint — the package's "./runtime" export. Pulls in Node/Bun and
-// the cwd guardrail, so ONLY the CLI imports this; the server stays on the "."
-// (schemas) export and never loads filesystem code. Re-exports the schemas too,
-// so a CLI consumer gets names, shapes, and executors from a single import.
+// Runtime entrypoint — the package's "./tools/runtime" export. Pulls in Node/Bun
+// and the cwd guardrail, so ONLY the CLI imports this (transitively, via the
+// chat hook in ../react); the server stays on "." / "./tools" (schemas) and
+// never loads filesystem code. Re-exports the schemas too, so a CLI consumer
+// gets names, shapes, and executors from a single import.
 
 import { realpathSync } from "node:fs";
 import { mkdir, readdir } from "node:fs/promises";
@@ -187,8 +188,8 @@ const handlers: Record<string, (rawInput: unknown) => Promise<unknown>> = {
 
 // Run a tool by name against the local filesystem and return its output. Throws
 // on an unknown tool, a schema-invalid input, or a guardrail/IO failure; the
-// caller (SessionChat's onToolCall) turns any throw into a tool output-error so
-// the model can see the failure and adapt.
+// caller (the chat hook's onToolCall) turns any throw into a tool output-error
+// so the model can see the failure and adapt.
 export async function executeTool(
   name: string,
   input: unknown,

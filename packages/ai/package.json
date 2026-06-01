@@ -1,0 +1,26 @@
+{
+  "name": "@arthurcode/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/agent.ts",
+  "exports": {
+    ".": "./src/agent.ts",
+    "./react": "./src/react.ts",
+    "./tools": "./src/tools/index.ts",
+    "./tools/runtime": "./src/tools/runtime.ts"
+  },
+  "dependencies": {
+    "ai": "^6.0.191",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "@ai-sdk/react": "^3.0.195",
+    "react": "^19.2.6"
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "^3.0.195",
+    "@types/react": "^19.0.0",
+    "react": "^19.2.6"
+  }
+}
