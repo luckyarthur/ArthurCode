@@ -11,7 +11,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.80",
     "@ai-sdk/google": "^3.0.80",
-    "@arthurcode/agent-tools": "workspace:*",
+    "@arthurcode/tools": "workspace:*",
     "@arthurcode/database": "workspace:*",
     "@hono/zod-validator": "^0.8.0",
     "ai": "^6.0.191",

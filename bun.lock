@@ -17,8 +17,8 @@
       },
       "dependencies": {
         "@ai-sdk/react": "^3.0.195",
-        "@arthurcode/agent-tools": "workspace:*",
         "@arthurcode/shared": "workspace:*",
+        "@arthurcode/tools": "workspace:*",
         "@opentui/core": "^0.2.15",
         "@opentui/react": "^0.2.15",
         "ai": "^6.0.191",
@@ -38,18 +38,11 @@
       "dependencies": {
         "@ai-sdk/anthropic": "^3.0.80",
         "@ai-sdk/google": "^3.0.80",
-        "@arthurcode/agent-tools": "workspace:*",
         "@arthurcode/database": "workspace:*",
+        "@arthurcode/tools": "workspace:*",
         "@hono/zod-validator": "^0.8.0",
         "ai": "^6.0.191",
         "hono": "^4.12.21",
-        "zod": "^4.4.3",
-      },
-    },
-    "packages/agent-tools": {
-      "name": "@arthurcode/agent-tools",
-      "version": "0.1.0",
-      "dependencies": {
         "zod": "^4.4.3",
       },
     },
@@ -70,6 +63,13 @@
       "name": "@arthurcode/shared",
       "version": "0.1.0",
     },
+    "packages/tools": {
+      "name": "@arthurcode/tools",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
+    },
   },
   "packages": {
     "@ai-sdk/anthropic": ["@ai-sdk/anthropic@3.0.80", "", { "dependencies": { "@ai-sdk/provider": "3.0.10", "@ai-sdk/provider-utils": "4.0.27" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-lT8flzmQe7brMXcj+HxIRqC5/P8N2spHj88n7fdY84K8Ay5TI5hbeic3P2T668d9UmKZtIUcefLwgGW4xzfVkA=="],
@@ -84,8 +84,6 @@
 
     "@ai-sdk/react": ["@ai-sdk/react@3.0.195", "", { "dependencies": { "@ai-sdk/provider-utils": "4.0.27", "ai": "6.0.193", "swr": "^2.2.5", "throttleit": "2.1.0" }, "peerDependencies": { "react": "^18 || ~19.0.1 || ~19.1.2 || ^19.2.1" } }, "sha512-+yIH84d4bBNzLKfaDDf4EocEH0XQKKNwNShxbrz5xAiJMNIPnWVWT9cyrSerYaGH3iNVS/g2io42PE4HNbc4RA=="],
 
-    "@arthurcode/agent-tools": ["@arthurcode/agent-tools@workspace:packages/agent-tools"],
-
     "@arthurcode/cli": ["@arthurcode/cli@workspace:apps/cli"],
 
     "@arthurcode/database": ["@arthurcode/database@workspace:packages/database"],
@@ -93,6 +91,8 @@
     "@arthurcode/server": ["@arthurcode/server@workspace:apps/server"],
 
     "@arthurcode/shared": ["@arthurcode/shared@workspace:packages/shared"],
+
+    "@arthurcode/tools": ["@arthurcode/tools@workspace:packages/tools"],
 
     "@electric-sql/pglite": ["@electric-sql/pglite@0.4.1", "", {}, "sha512-mZ9NzzUSYPOCnxHH1oAHPRzoMFJHY472raDKwXl/+6oPbpdJ7g8LsCN4FSaIIfkiCKHhb3iF/Zqo3NYxaIhU7Q=="],
 

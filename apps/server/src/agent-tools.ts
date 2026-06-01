@@ -4,7 +4,7 @@ import {
   writeFileToolDef,
   editFileToolDef,
   listDirectoryToolDef,
-} from '@arthurcode/agent-tools'
+} from '@arthurcode/tools'
 
 // The coding-agent tool set as the server sees it: schema only, NO `execute`. A
 // tool without `execute` is never run here — the SDK streams the call to the CLI

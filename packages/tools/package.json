@@ -1,11 +1,11 @@
 {
-  "name": "@arthurcode/agent-tools",
+  "name": "@arthurcode/tools",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "src/schemas.ts",
+  "main": "src/index.ts",
   "exports": {
-    ".": "./src/schemas.ts",
+    ".": "./src/index.ts",
     "./runtime": "./src/runtime.ts"
   },
   "dependencies": {
