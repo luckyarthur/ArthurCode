@@ -1,18 +1,11 @@
 import {
   ToolLoopAgent,
   stepCountIs,
-  type LanguageModel,
   type LanguageModelUsage,
   type InferAgentUIMessage,
+  type ToolLoopAgentSettings,
 } from "ai";
 import { agentTools } from "./tools/index";
-
-// `ai` imports ProviderOptions internally but doesn't re-export it, so derive the
-// exact type the agent accepts from ToolLoopAgent's own settings rather than
-// reaching into @ai-sdk/provider-utils.
-type AgentProviderOptions = NonNullable<
-  ConstructorParameters<typeof ToolLoopAgent>[0]
->["providerOptions"];
 
 // Instructions that turn the chat into a basic coding agent. The file tools are
 // declared schema-only (see ./tools) and execute on the CLI, against the
@@ -39,11 +32,11 @@ const INSTRUCTIONS = [
 // Because the file tools have no `execute`, each call still streams to the CLI as
 // a `tool-<name>` part for client-side execution; the loop continues across
 // requests as the CLI resends the tool output.
-export function createChatAgent(opts: {
-  model: LanguageModel;
-  providerOptions?: AgentProviderOptions;
-  onUsage?: (usage: LanguageModelUsage) => void;
-}) {
+export function createChatAgent(
+  opts: Pick<ToolLoopAgentSettings, "model" | "providerOptions"> & {
+    onUsage?: (usage: LanguageModelUsage) => void;
+  },
+) {
   return new ToolLoopAgent({
     model: opts.model,
     instructions: INSTRUCTIONS,

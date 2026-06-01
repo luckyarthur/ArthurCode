@@ -25,30 +25,27 @@ export function useChatAgent({ api, id }: { api: string; id: string }) {
     // initializing, but onToolCall only runs later during streaming, by which
     // point it is defined.)
     onToolCall: async ({ toolCall }) => {
-      // executeTool dispatches by string name and returns `unknown`, so the
-      // per-tool name/output correspondence that the typed addToolOutput wants is
-      // erased at this dynamic boundary (the executor *does* return each tool's
-      // declared shape — TS just can't follow it through the dispatch). Report
-      // through a loosened view of addToolOutput here; message rendering stays
-      // fully typed via AgentUIMessage everywhere else.
-      const report = chat.addToolOutput as unknown as (arg: {
-        tool: string;
-        toolCallId: string;
-        output?: unknown;
-        state?: "output-available" | "output-error";
-        errorText?: string;
-      }) => void;
+      // Static file tools only — narrow away the dynamic-tool case first (per the
+      // AI SDK's client-tool guidance) so toolName/input are typed.
+      if (toolCall.dynamic) return;
+      const { toolName, toolCallId } = toolCall;
       try {
-        const output = await executeTool(toolCall.toolName, toolCall.input);
-        report({
-          tool: toolCall.toolName,
-          toolCallId: toolCall.toolCallId,
+        const output = await executeTool(toolName, toolCall.input);
+        // addToolOutput is typed per tool (its `tool` is correlated with its
+        // `output`), but executeTool dispatches by a runtime tool name and TS
+        // can't correlate a *union* tool name with its output (correlated unions,
+        // microsoft/TypeScript#30581). executeTool guarantees the output matches
+        // toolName at runtime, so assert the argument shape once here; rendering
+        // stays fully typed via AgentUIMessage everywhere else.
+        chat.addToolOutput({
+          tool: toolName,
+          toolCallId,
           output,
-        });
+        } as Parameters<typeof chat.addToolOutput>[0]);
       } catch (err) {
-        report({
-          tool: toolCall.toolName,
-          toolCallId: toolCall.toolCallId,
+        chat.addToolOutput({
+          tool: toolName,
+          toolCallId,
           state: "output-error",
           errorText: err instanceof Error ? err.message : String(err),
         });
