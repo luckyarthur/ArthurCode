@@ -8,12 +8,12 @@ import {
   type ReasoningUIPart,
   type TextUIPart,
   type ToolUIPart,
+  type UIMessage,
 } from "ai";
-import type { AgentUIMessage } from "@arthurcode/ai";
 
 type ToolPartUnion = ToolUIPart | DynamicToolUIPart;
 
-export function ChatMessage({ message }: { message: AgentUIMessage }) {
+export function ChatMessage({ message }: { message: UIMessage }) {
   return (
     <box flexDirection="column">
       <text fg={message.role === "user" ? "cyan" : "green"}>
@@ -26,7 +26,7 @@ export function ChatMessage({ message }: { message: AgentUIMessage }) {
   );
 }
 
-function MessagePart({ part }: { part: AgentUIMessage["parts"][number] }) {
+function MessagePart({ part }: { part: UIMessage["parts"][number] }) {
   if (isTextUIPart(part)) return <TextPart part={part} />;
   if (isReasoningUIPart(part)) return <ReasoningPart part={part} />;
   if (isToolUIPart(part)) {

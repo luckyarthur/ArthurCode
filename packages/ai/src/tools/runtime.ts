@@ -1,29 +1,17 @@
 // Runtime entrypoint — the package's "./tools/runtime" export. Pulls in Node/Bun
 // and the cwd guardrail, so ONLY the CLI imports this (transitively, via the
 // chat hook in ../react); the server stays on "." / "./tools" (schemas) and
-// never loads filesystem code. Re-exports the schemas too, so a CLI consumer
-// gets names, shapes, and executors from a single import.
+// never loads filesystem code.
 
 import { realpathSync } from "node:fs";
 import { mkdir, readdir } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-
 import {
-  readFileToolDef,
-  writeFileToolDef,
-  editFileToolDef,
-  listDirectoryToolDef,
-  type ReadFileInput,
-  type ReadFileOutput,
-  type WriteFileInput,
-  type WriteFileOutput,
-  type EditFileInput,
-  type EditFileOutput,
-  type ListDirectoryInput,
-  type ListDirectoryOutput,
-} from "./index";
-
-export * from "./index";
+  asSchema,
+  type FlexibleSchema,
+  type InferToolOutput,
+} from "ai";
+import { agentTools, type ToolName } from "./index";
 
 /* ------------------------------- cwd guardrail ---------------------------------- */
 
@@ -92,35 +80,30 @@ export function resolveWithinCwd(inputPath: string): string {
 
 /* --------------------------------- executors ----------------------------------- */
 
+type ToolOutput<K extends ToolName> = InferToolOutput<(typeof agentTools)[K]>;
+
+// Pair a tool's input schema with its implementation. The model-supplied input
+// is validated against the schema before the implementation runs (the wire is a
+// trust boundary — parse, don't cast), and the implementation's parameter type
+// comes from that same schema, so the two cannot drift. `validate` is optional
+// on the SDK's Schema type but always defined for zod schemas.
+function executor<INPUT, OUTPUT>(
+  inputSchema: FlexibleSchema<INPUT>,
+  run: (input: INPUT) => Promise<OUTPUT>,
+): (rawInput: unknown) => Promise<OUTPUT> {
+  const schema = asSchema(inputSchema);
+  return async (rawInput) => {
+    const validate = schema.validate;
+    if (!validate) throw new Error("Tool input schema has no validator.");
+    const result = await validate(rawInput);
+    if (!result.success) throw result.error;
+    return run(result.value);
+  };
+}
+
 // Refuse to read very large files — they blow up the model's context and are
 // rarely what's wanted. The model sees the thrown message and can adapt.
 const MAX_READ_BYTES = 256 * 1024;
-
-export async function readFile(input: ReadFileInput): Promise<ReadFileOutput> {
-  const abs = resolveWithinCwd(input.path);
-  const file = Bun.file(abs);
-  if (!(await file.exists())) {
-    throw new Error(`File not found: ${input.path}`);
-  }
-  if (file.size > MAX_READ_BYTES) {
-    throw new Error(
-      `File too large to read: ${input.path} (${file.size} bytes, max ${MAX_READ_BYTES}).`,
-    );
-  }
-  return { path: input.path, content: await file.text() };
-}
-
-export async function writeFile(
-  input: WriteFileInput,
-): Promise<WriteFileOutput> {
-  const abs = resolveWithinCwd(input.path);
-  // Create missing parent dirs. They are necessarily within the working
-  // directory because `abs` already passed the guardrail and the parent is a
-  // prefix of it.
-  await mkdir(dirname(abs), { recursive: true });
-  const bytesWritten = await Bun.write(abs, input.content);
-  return { path: input.path, bytesWritten };
-}
 
 function countOccurrences(haystack: string, needle: string): number {
   // needle is guaranteed non-empty by the schema (min length 1), so
@@ -128,63 +111,88 @@ function countOccurrences(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
-export async function editFile(input: EditFileInput): Promise<EditFileOutput> {
-  const abs = resolveWithinCwd(input.path);
-  const file = Bun.file(abs);
-  if (!(await file.exists())) {
-    throw new Error(`File not found: ${input.path}`);
-  }
+// The completeness guarantee: the mapped type requires exactly one executor per
+// registry entry, returning the output shape the tool declares. Add a tool to
+// `agentTools` and forget (or mis-type) its executor → compile error here. Each
+// entry pairs its tool's own inputSchema with the implementation via executor(),
+// which types the input and validates it at runtime.
+const executors: {
+  [K in ToolName]: (rawInput: unknown) => Promise<ToolOutput<K>>;
+} = {
+  read_file: executor(agentTools.read_file.inputSchema, async (input) => {
+    const abs = resolveWithinCwd(input.path);
+    const file = Bun.file(abs);
+    if (!(await file.exists())) {
+      throw new Error(`File not found: ${input.path}`);
+    }
+    if (file.size > MAX_READ_BYTES) {
+      throw new Error(
+        `File too large to read: ${input.path} (${file.size} bytes, max ${MAX_READ_BYTES}).`,
+      );
+    }
+    return { path: input.path, content: await file.text() };
+  }),
 
-  const content = await file.text();
-  const { old_string, new_string, replace_all } = input;
-  const count = countOccurrences(content, old_string);
+  write_file: executor(agentTools.write_file.inputSchema, async (input) => {
+    const abs = resolveWithinCwd(input.path);
+    // Create missing parent dirs. They are necessarily within the working
+    // directory because `abs` already passed the guardrail and the parent is a
+    // prefix of it.
+    await mkdir(dirname(abs), { recursive: true });
+    const bytesWritten = await Bun.write(abs, input.content);
+    return { path: input.path, bytesWritten };
+  }),
 
-  if (count === 0) {
-    throw new Error(`old_string not found in ${input.path}.`);
-  }
-  if (count > 1 && !replace_all) {
-    throw new Error(
-      `old_string is not unique in ${input.path} (${count} matches). Add ` +
-        `surrounding context to make it unique, or set replace_all.`,
-    );
-  }
+  edit_file: executor(agentTools.edit_file.inputSchema, async (input) => {
+    const abs = resolveWithinCwd(input.path);
+    const file = Bun.file(abs);
+    if (!(await file.exists())) {
+      throw new Error(`File not found: ${input.path}`);
+    }
 
-  const updated = replace_all
-    ? content.split(old_string).join(new_string)
-    : content.replace(old_string, new_string);
+    const content = await file.text();
+    const { old_string, new_string, replace_all } = input;
+    const count = countOccurrences(content, old_string);
 
-  await Bun.write(abs, updated);
-  return { path: input.path, replacements: replace_all ? count : 1 };
-}
+    if (count === 0) {
+      throw new Error(`old_string not found in ${input.path}.`);
+    }
+    if (count > 1 && !replace_all) {
+      throw new Error(
+        `old_string is not unique in ${input.path} (${count} matches). Add ` +
+          `surrounding context to make it unique, or set replace_all.`,
+      );
+    }
 
-export async function listDirectory(
-  input: ListDirectoryInput,
-): Promise<ListDirectoryOutput> {
-  // `path` is always present here: the schema defaults it to "." and the
-  // dispatcher re-parses input through that schema before calling us.
-  const abs = resolveWithinCwd(input.path);
-  const dirents = await readdir(abs, { withFileTypes: true });
-  const entries = dirents.map((d) => ({
-    name: d.name,
-    type: d.isDirectory() ? ("dir" as const) : ("file" as const),
-  }));
-  return { path: input.path, entries };
-}
+    const updated = replace_all
+      ? content.split(old_string).join(new_string)
+      : content.replace(old_string, new_string);
+
+    await Bun.write(abs, updated);
+    return { path: input.path, replacements: replace_all ? count : 1 };
+  }),
+
+  list_directory: executor(
+    agentTools.list_directory.inputSchema,
+    async (input) => {
+      // `path` is always present here: the schema defaults it to "." during the
+      // validation executor() performs before calling us.
+      const abs = resolveWithinCwd(input.path);
+      const dirents = await readdir(abs, { withFileTypes: true });
+      const entries = dirents.map((d) => ({
+        name: d.name,
+        type: d.isDirectory() ? ("dir" as const) : ("file" as const),
+      }));
+      return { path: input.path, entries };
+    },
+  ),
+};
 
 /* ---------------------------------- dispatch ----------------------------------- */
 
-// One handler per tool name. Each re-validates the model-supplied input against
-// the tool's inputSchema before running its executor — the wire is a trust
-// boundary (AGENTS.md), so we parse rather than cast. Pairing each schema with
-// its executor here keeps `executeTool` a plain dispatch + uniform error path.
-const handlers: Record<string, (rawInput: unknown) => Promise<unknown>> = {
-  [readFileToolDef.name]: (raw) => readFile(readFileToolDef.inputSchema.parse(raw)),
-  [writeFileToolDef.name]: (raw) =>
-    writeFile(writeFileToolDef.inputSchema.parse(raw)),
-  [editFileToolDef.name]: (raw) => editFile(editFileToolDef.inputSchema.parse(raw)),
-  [listDirectoryToolDef.name]: (raw) =>
-    listDirectory(listDirectoryToolDef.inputSchema.parse(raw)),
-};
+function isToolName(name: string): name is ToolName {
+  return name in executors;
+}
 
 // Run a tool by name against the local filesystem and return its output. Throws
 // on an unknown tool, a schema-invalid input, or a guardrail/IO failure; the
@@ -194,7 +202,6 @@ export async function executeTool(
   name: string,
   input: unknown,
 ): Promise<unknown> {
-  const handler = handlers[name];
-  if (!handler) throw new Error(`Unknown tool: ${name}`);
-  return handler(input);
+  if (!isToolName(name)) throw new Error(`Unknown tool: ${name}`);
+  return executors[name](input);
 }

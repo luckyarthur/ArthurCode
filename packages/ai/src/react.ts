@@ -4,7 +4,6 @@ import {
   lastAssistantMessageIsCompleteWithToolCalls,
 } from "ai";
 import { executeTool } from "./tools/runtime";
-import type { AgentUIMessage } from "./agent";
 
 // The chat hook for the coding agent. It owns the transport wiring and the
 // client-side tool loop so a host only has to point it at a session's message
@@ -14,7 +13,7 @@ import type { AgentUIMessage } from "./agent";
 // transitively, the filesystem executors (./tools/runtime), so it is CLI-only —
 // the server never imports "@arthurcode/ai/react".
 export function useChatAgent({ api, id }: { api: string; id: string }) {
-  const chat = useChat<AgentUIMessage>({
+  const chat = useChat({
     id,
     transport: new DefaultChatTransport({ api }),
     // The server declares the file tools but never runs them; each tool call is
@@ -31,17 +30,11 @@ export function useChatAgent({ api, id }: { api: string; id: string }) {
       const { toolName, toolCallId } = toolCall;
       try {
         const output = await executeTool(toolName, toolCall.input);
-        // addToolOutput is typed per tool (its `tool` is correlated with its
-        // `output`), but executeTool dispatches by a runtime tool name and TS
-        // can't correlate a *union* tool name with its output (correlated unions,
-        // microsoft/TypeScript#30581). executeTool guarantees the output matches
-        // toolName at runtime, so assert the argument shape once here; rendering
-        // stays fully typed via AgentUIMessage everywhere else.
         chat.addToolOutput({
           tool: toolName,
           toolCallId,
           output,
-        } as Parameters<typeof chat.addToolOutput>[0]);
+        });
       } catch (err) {
         chat.addToolOutput({
           tool: toolName,

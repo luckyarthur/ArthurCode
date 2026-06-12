@@ -2,7 +2,6 @@ import {
   ToolLoopAgent,
   stepCountIs,
   type LanguageModelUsage,
-  type InferAgentUIMessage,
   type ToolLoopAgentSettings,
 } from "ai";
 import { agentTools } from "./tools/index";
@@ -51,11 +50,3 @@ export function createChatAgent(
     onFinish: ({ totalUsage }) => opts.onUsage?.(totalUsage),
   });
 }
-
-// The UIMessage type for this agent, with each `tool-<name>` part typed from its
-// schemas (derived from `agentTools`, which is why that aggregate must stay
-// precisely typed via `satisfies ToolSet`). Consumers type `useChat` and their
-// message renderer with this for end-to-end safety.
-export type AgentUIMessage = InferAgentUIMessage<
-  ReturnType<typeof createChatAgent>
->;

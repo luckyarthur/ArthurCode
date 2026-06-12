@@ -27,7 +27,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // The chat hook — transport wiring plus the client-side tool loop — lives in
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
   // the api URL is derived from the typed client so the base URL stays in one
-  // place. `messages` is typed as AgentUIMessage, so tool parts are typed too.
+  // place.
   const { messages, sendMessage, status, error, stop } = useChatAgent({
     id: sessionId,
     api: client.sessions[":id"].messages
