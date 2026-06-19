@@ -15,7 +15,7 @@ import { useKeyboard } from "@opentui/react";
 //   - Dialog         — a titled panel with an "escape" button.
 // Open one from anywhere under the provider with useDialog().open(<Dialog .../>).
 
-interface DialogContextValue {
+export interface DialogContextValue {
   open: (content: ReactNode) => void;
   close: () => void;
 }

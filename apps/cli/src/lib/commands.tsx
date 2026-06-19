@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router";
 import { useRenderer } from "@opentui/react";
+import { useDialog, type DialogContextValue } from "../components/dialog";
+import { SessionsDialog } from "../components/sessions-dialog";
 
 // Slash commands for the chat input. Three pieces live here so adding a command
 // is a one-stop edit:
@@ -24,6 +26,8 @@ export interface CommandContext {
   // The OpenTUI renderer that owns the terminal. `/exit` tears it down on the
   // way out so the terminal is restored.
   renderer: ReturnType<typeof useRenderer>;
+  // Open/close modal dialogs. `/sessions` uses this to show the sessions dialog.
+  dialog: DialogContextValue;
 }
 
 export interface Command {
@@ -43,6 +47,16 @@ const COMMANDS: Command[] = [
       // Home is the "new chat" entry point: it mints a session and routes into
       // it. Sending the user there is the whole action.
       navigate("/");
+    },
+  },
+  {
+    name: "sessions",
+    description: "Browse your chat sessions",
+    run: ({ dialog }) => {
+      // Open the sessions dialog through the dialog API on the context — the
+      // command stays declarative; the provider (wired in the root layout) owns
+      // the actual rendering and dismissal.
+      dialog.open(<SessionsDialog />);
     },
   },
   {
@@ -100,5 +114,6 @@ export function filterCommands(query: string): Command[] {
 export function useRunCommand(): (command: Command) => void {
   const navigate = useNavigate();
   const renderer = useRenderer();
-  return (command) => command.run({ navigate, renderer });
+  const dialog = useDialog();
+  return (command) => command.run({ navigate, renderer, dialog });
 }
