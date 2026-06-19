@@ -6,9 +6,11 @@ import { ServerStatus } from "../components/server-status";
 import { TokenUsage } from "../components/token-usage";
 import { ChatTextArea } from "../components/chat-text-area";
 import { ScreenShell } from "../components/screen-shell";
+import { useRunCommand } from "../lib/commands";
 
 export function Home() {
   const navigate = useNavigate();
+  const runCommand = useRunCommand();
   const [error, setError] = useState<string | null>(null);
 
   // Mint the session on the server first, then route to /sessions/:id carrying
@@ -43,7 +45,7 @@ export function Home() {
       {error && <text fg="red">{error}</text>}
       <ServerStatus />
       <TokenUsage />
-      <ChatTextArea onSubmit={startSession} />
+      <ChatTextArea onSubmit={startSession} onCommand={runCommand} />
     </ScreenShell>
   );
 }

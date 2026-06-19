@@ -1,9 +1,12 @@
 import { Outlet } from "react-router";
+import { DialogProvider } from "../components/dialog";
 
 export function RootLayout() {
   return (
-    <box flexDirection="column" flexGrow={1}>
-      <Outlet />
-    </box>
+    <DialogProvider>
+      <box flexDirection="column" flexGrow={1}>
+        <Outlet />
+      </box>
+    </DialogProvider>
   );
 }

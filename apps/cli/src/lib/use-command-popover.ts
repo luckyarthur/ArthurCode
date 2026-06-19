@@ -1,0 +1,134 @@
+import { useState, type RefObject } from "react";
+import type { TextareaRenderable } from "@opentui/core";
+import { useKeyboard } from "@opentui/react";
+import {
+  commandQuery,
+  filterCommands,
+  parseCommand,
+  type Command,
+} from "./commands";
+
+interface UseCommandPopoverOptions {
+  textareaRef: RefObject<TextareaRenderable | null>;
+  // Send a normal chat message (a non-command submit).
+  onSubmit: (text: string) => void;
+  // Run a chosen command. Optional — without it, command-looking input is sent
+  // as a plain message rather than silently dropped.
+  onCommand?: (command: Command) => void;
+  // When true (e.g. a turn is streaming) the popover stays closed and the
+  // textarea behaves like a plain input.
+  disabled?: boolean;
+}
+
+interface UseCommandPopoverResult {
+  open: boolean;
+  matches: Command[];
+  selectedIndex: number;
+  // Mouse wiring for <Popover>.
+  onHover: (index: number) => void;
+  onSelect: (index: number) => void;
+  // Event wiring for <textarea>.
+  submit: () => void;
+  onContentChange: () => void;
+}
+
+// All of the chat command-palette behaviour: detecting a "/command" being typed,
+// filtering it by keyword, keyboard + mouse selection, and dispatching the
+// choice. Lifted out of <ChatTextArea> so that component stays a thin
+// textarea + popover view. The textarea owns its (uncontrolled) text; we only
+// read it through the ref inside the event handlers — never mirrored into state.
+export function useCommandPopover({
+  textareaRef,
+  onSubmit,
+  onCommand,
+  disabled,
+}: UseCommandPopoverOptions): UseCommandPopoverResult {
+  // `query` is the in-progress command keyword (null when the buffer isn't a
+  // "/..." token); `selected` is the highlighted row.
+  const [query, setQuery] = useState<string | null>(null);
+  const [selected, setSelected] = useState(0);
+
+  const matches = query === null ? [] : filterCommands(query);
+  const open = !disabled && matches.length > 0;
+
+  const reset = () => {
+    setQuery(null);
+    setSelected(0);
+  };
+
+  const runCommand = (command: Command) => {
+    onCommand?.(command);
+    textareaRef.current?.clear();
+    reset();
+  };
+
+  const submit = () => {
+    if (disabled) return;
+    const raw = textareaRef.current?.plainText ?? "";
+    const text = raw.trim();
+    if (!text) return;
+    // Popover closed: a command fires only when the raw input is exactly
+    // "/<name>" — a trailing space, arguments, or quotes fall through and submit
+    // as a normal message (using the trimmed text). When the popover is open,
+    // Enter is handled in the keyboard handler below, not here.
+    const command = parseCommand(raw);
+    if (command && onCommand) {
+      onCommand(command);
+    } else {
+      onSubmit(text);
+    }
+    textareaRef.current?.clear();
+    reset();
+  };
+
+  // Recompute the suggestion query on every edit; reset the highlight to the top
+  // since the match list may have changed.
+  const onContentChange = () => {
+    setQuery(commandQuery(textareaRef.current?.plainText ?? ""));
+    setSelected(0);
+  };
+
+  // While the popover is open the arrow keys, Enter and Escape drive it instead
+  // of the textarea. useKeyboard handlers run before the focused renderable, so
+  // preventDefault() stops the textarea from also moving its cursor or
+  // submitting. When closed we bail and the textarea behaves normally (Enter
+  // then flows through submit() above).
+  useKeyboard((key) => {
+    if (!open) return;
+    switch (key.name) {
+      case "up":
+        key.preventDefault();
+        setSelected((i) => (i - 1 + matches.length) % matches.length);
+        break;
+      case "down":
+        key.preventDefault();
+        setSelected((i) => (i + 1) % matches.length);
+        break;
+      case "escape":
+        key.preventDefault();
+        reset();
+        break;
+      case "return":
+      case "enter":
+      case "kpenter":
+      case "linefeed":
+        if (key.shift) return; // shift+Enter is a newline — let it through
+        key.preventDefault();
+        if (matches[selected]) runCommand(matches[selected]);
+        break;
+    }
+  });
+
+  return {
+    open,
+    matches,
+    selectedIndex: selected,
+    onHover: (index) => setSelected(index),
+    onSelect: (index) => {
+      const command = matches[index];
+      if (command) runCommand(command);
+    },
+    submit,
+    onContentChange,
+  };
+}

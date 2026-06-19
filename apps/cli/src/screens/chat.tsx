@@ -8,6 +8,7 @@ import { ScreenShell } from "../components/screen-shell";
 import { ChatMessage } from "../components/chat-message";
 import { ChatTextArea } from "../components/chat-text-area";
 import { TokenUsage } from "../components/token-usage";
+import { useRunCommand } from "../lib/commands";
 
 const chatStateSchema = z.object({ input: z.string() });
 
@@ -35,6 +36,8 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       .toString(),
   });
 
+  const runCommand = useRunCommand();
+
   useEffect(() => {
     if (initialInput) sendMessage({ text: initialInput });
     return () => {
@@ -60,6 +63,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         placeholder="Reply…"
         disabled={isBusy}
         onSubmit={(text) => sendMessage({ text })}
+        onCommand={runCommand}
       />
     </ScreenShell>
   );
