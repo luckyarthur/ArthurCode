@@ -52,11 +52,12 @@ const COMMANDS: Command[] = [
   {
     name: "sessions",
     description: "Browse your chat sessions",
-    run: ({ dialog }) => {
-      // Open the sessions dialog through the dialog API on the context — the
-      // command stays declarative; the provider (wired in the root layout) owns
-      // the actual rendering and dismissal.
-      dialog.open(<SessionsDialog />);
+    run: (ctx) => {
+      // Pass the whole context into the dialog so it has the entire app API
+      // (navigate, renderer, …) by prop, not via hooks — a dialog rendered in
+      // the overlay isn't guaranteed to sit inside the router/renderer
+      // providers. See the "Dialogs" rule in AGENTS.md.
+      ctx.dialog.open(<SessionsDialog ctx={ctx} />);
     },
   },
   {

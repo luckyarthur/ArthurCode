@@ -45,6 +45,12 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 - To add a screen: create `screens/<name>.tsx`, register it in `router.tsx`, done.
 - Navigate **programmatically** from inside a screen with `useNavigate` from `react-router`. Do NOT bake global keyboard shortcuts into the layout — they conflict with focused inputs (e.g., `<textarea>` swallows numeric keystrokes).
 
+## Dialogs (`components/dialog.tsx`)
+
+- `DialogProvider` (state + modal Escape) / `DialogOverlay` (full-screen backdrop) / `Dialog` (titled panel + escape button). Open one with `useDialog().open(<SomeDialog … />)`; `SearchDialog` is the reusable search-bar-plus-scrollable-options variant.
+- **A dialog component must NOT call router/app context hooks (`useNavigate`, `useRenderer`, …) itself.** It's mounted through the overlay, which is not guaranteed to sit inside those providers' subtrees, so the hook throws. Instead, take the whole `CommandContext` as a `ctx` prop and use `ctx.navigate` / `ctx.renderer` / `ctx.dialog`. The opener (the command's `run`) passes its context in — `ctx.dialog.open(<SomeDialog ctx={ctx} />)` — giving the dialog the entire app API regardless of where the overlay is rendered.
+- A dialog that reads typed input (e.g. `SearchDialog`'s search bar) keeps the live value in a **ref**, not React state: OpenTUI registers a `useKeyboard` handler once, so accumulating into state reads a stale closure and drops keystrokes (same reason the chat prompt lets the `<textarea>` own its text). Bump a reducer to repaint.
+
 ## Hono server (`apps/server/`)
 
 Mirrors the CLI's entry/route-table split. Source under `src/`:
