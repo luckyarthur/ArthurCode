@@ -66,16 +66,26 @@ export function useFileMentionPopover({
 
   // Arrow keys + Enter drive the list while it's open; Escape/Ctrl+C are owned by
   // the text area's layer, which calls dismiss().
+  //
+  // Ownership of the key is decided from the LIVE textarea buffer, not React
+  // state. `open`/`matches` lag the buffer by a render, so on a fast
+  // type-then-Enter ("@src" + Enter) the stale state would say "closed", we'd
+  // skip preventDefault, and the textarea's onSubmit would submit "@src" as a
+  // message. Reading the buffer here keeps Enter with the popover regardless.
   useKeyboard((key) => {
-    if (!open) return;
+    const text = textareaRef.current?.plainText ?? "";
+    const q = disabled ? null : fileMentionQuery(text);
+    const live = q === null ? [] : filterFiles(files, q);
+    if (live.length === 0) return; // popover not active → textarea handles the key
+    const at = Math.min(selected, live.length - 1);
     switch (key.name) {
       case "up":
         key.preventDefault();
-        setSelected((i) => (i - 1 + matches.length) % matches.length);
+        setSelected((i) => (i - 1 + live.length) % live.length);
         break;
       case "down":
         key.preventDefault();
-        setSelected((i) => (i + 1) % matches.length);
+        setSelected((i) => (i + 1) % live.length);
         break;
       case "return":
       case "enter":
@@ -83,7 +93,7 @@ export function useFileMentionPopover({
       case "linefeed":
         if (key.shift) return;
         key.preventDefault();
-        if (matches[selected]) insert(matches[selected]);
+        if (live[at]) insert(live[at]);
         break;
     }
   });

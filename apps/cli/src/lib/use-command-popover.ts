@@ -96,16 +96,26 @@ export function useCommandPopover({
   // submitting. When closed we bail and the textarea behaves normally (Enter
   // then flows through submit() above). Escape/Ctrl+C are owned by the text
   // area's layer (see chat-text-area.tsx), which calls dismiss().
+  //
+  // Ownership is decided from the LIVE textarea buffer, not React state.
+  // `open`/`matches` lag the buffer by a render, so on a fast type-then-Enter
+  // ("/ne" + Enter) the stale state would say "closed", we'd skip
+  // preventDefault, and the partial query would submit as a message. Reading the
+  // buffer here keeps Enter with the popover regardless.
   useKeyboard((key) => {
-    if (!open) return;
+    const text = textareaRef.current?.plainText ?? "";
+    const q = disabled ? null : commandQuery(text);
+    const live = q === null ? [] : filterCommands(q);
+    if (live.length === 0) return; // popover not active → textarea handles the key
+    const at = Math.min(selected, live.length - 1);
     switch (key.name) {
       case "up":
         key.preventDefault();
-        setSelected((i) => (i - 1 + matches.length) % matches.length);
+        setSelected((i) => (i - 1 + live.length) % live.length);
         break;
       case "down":
         key.preventDefault();
-        setSelected((i) => (i + 1) % matches.length);
+        setSelected((i) => (i + 1) % live.length);
         break;
       case "return":
       case "enter":
@@ -113,7 +123,7 @@ export function useCommandPopover({
       case "linefeed":
         if (key.shift) return; // shift+Enter is a newline — let it through
         key.preventDefault();
-        if (matches[selected]) runCommand(matches[selected]);
+        if (live[at]) runCommand(live[at]);
         break;
     }
   });
