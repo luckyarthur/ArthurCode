@@ -3,6 +3,7 @@ import { TextAttributes, type TextareaRenderable } from "@opentui/core";
 import { Border } from "./border";
 import { Popover } from "./popover";
 import { useCommandPopover } from "../lib/use-command-popover";
+import { useFileMentionPopover } from "../lib/use-file-mention-popover";
 import { useLayer, useLayers } from "../lib/layers";
 import type { Command } from "../lib/commands";
 
@@ -30,6 +31,14 @@ export function ChatTextArea({
     onCommand,
     disabled,
   });
+  const fileMention = useFileMentionPopover({ textareaRef: ref, disabled });
+
+  // Both popovers watch the same buffer; they're mutually exclusive (a leading
+  // "/" command vs an "@" mention), so at most one is open at a time.
+  const onContentChange = () => {
+    popover.onContentChange();
+    fileMention.onContentChange();
+  };
 
   // Only the topmost layer owns the keyboard and shows its focus ring; when a
   // dialog opens it goes on top and this reads false, hiding the cursor/ring.
@@ -45,6 +54,10 @@ export function ChatTextArea({
     if (!ctrlC && key.name !== "escape") return false;
     if (popover.open) {
       popover.dismiss();
+      return true;
+    }
+    if (fileMention.open) {
+      fileMention.dismiss();
       return true;
     }
     if (ctrlC) {
@@ -70,6 +83,14 @@ export function ChatTextArea({
           onSelect={popover.onSelect}
         />
       )}
+      {fileMention.open && (
+        <Popover
+          items={fileMention.items.map((path) => ({ title: path }))}
+          selectedIndex={fileMention.selectedIndex}
+          onHover={fileMention.onHover}
+          onSelect={fileMention.onSelect}
+        />
+      )}
       <Border>
         <box flexDirection="row" gap={1}>
           <text>{">"}</text>
@@ -80,7 +101,7 @@ export function ChatTextArea({
             flexGrow={1}
             focused={isTop}
             onSubmit={popover.submit}
-            onContentChange={popover.onContentChange}
+            onContentChange={onContentChange}
             keyBindings={[
               { name: "return", action: "submit" },
               { name: "kpenter", action: "submit" },
@@ -95,7 +116,9 @@ export function ChatTextArea({
       <text attributes={TextAttributes.DIM}>
         {popover.open
           ? "↑↓ to choose · enter to run · esc to dismiss"
-          : "enter to submit · shift+enter for newline · ctrl+c to exit"}
+          : fileMention.open
+            ? "↑↓ to choose · enter to insert · esc to dismiss"
+            : "enter to submit · shift+enter for newline · ctrl+c to exit"}
       </text>
     </box>
   );
