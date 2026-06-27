@@ -19,6 +19,22 @@ export const sessions = new Hono()
     const session = await prisma.session.create({ data: {} })
     return c.json({ id: session.id })
   })
+  // GET /sessions — list saved sessions, most-recently-active first. Only the
+  // fields a list view needs; dates as ISO strings so they survive JSON with
+  // honest types for the RPC client.
+  .get('/', async (c) => {
+    const rows = await prisma.session.findMany({
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, title: true, createdAt: true },
+    })
+    return c.json({
+      sessions: rows.map((s) => ({
+        id: s.id,
+        title: s.title,
+        createdAt: s.createdAt.toISOString(),
+      })),
+    })
+  })
   // POST /sessions/:id/messages — the streaming turn (formerly POST /chat). The
   // session id now comes from the path, not the body. Chaining `param` then
   // `json` validators gives the handler a typed id and a typed UIMessage[].

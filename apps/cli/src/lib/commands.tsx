@@ -53,11 +53,10 @@ const COMMANDS: Command[] = [
     name: "sessions",
     description: "Browse your chat sessions",
     run: (ctx) => {
-      // Pass the whole context into the dialog so it has the entire app API
-      // (navigate, renderer, …) by prop, not via hooks — a dialog rendered in
-      // the overlay isn't guaranteed to sit inside the router/renderer
-      // providers. See the "Dialogs" rule in AGENTS.md.
-      ctx.dialog.open(<SessionsDialog ctx={ctx} />);
+      // SessionsDialog loads its own data and has no selection action, so it
+      // needs none of the app API — just open it. (Dialogs that DO need
+      // navigate/renderer take it as a `ctx` prop; see the rule in AGENTS.md.)
+      ctx.dialog.open(<SessionsDialog />);
     },
   },
   {

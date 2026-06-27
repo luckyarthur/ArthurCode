@@ -1,24 +1,39 @@
-import type { CommandContext } from "../lib/commands";
-import { SearchDialog } from "./search-dialog";
+import { useEffect, useState } from "react";
+import { client } from "../lib/client";
+import { SearchDialog, type SearchOption } from "./search-dialog";
 
-// Opened by the /sessions command. Built on the reusable SearchDialog.
-//
-// It takes the command context as a prop rather than calling hooks like
-// useNavigate: a dialog is mounted through DialogProvider's overlay, which isn't
-// guaranteed to sit inside the router/renderer providers, so those hooks can
-// throw. The opener passes `ctx` in, giving the dialog the entire app API. See
-// the "Dialogs" rule in AGENTS.md.
-//
-// Options are empty until a GET /sessions endpoint exists — once it does, map
-// its rows to { id, label, description } here and search + selection just work.
-export function SessionsDialog({ ctx }: { ctx: CommandContext }) {
+// Opened by the /sessions command. Loads saved sessions from the server
+// (GET /sessions) and lists them in the SearchDialog. Selection has no action.
+export function SessionsDialog() {
+  const [options, setOptions] = useState<SearchOption[]>([]);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await client.sessions.$get();
+        if (!res.ok) return;
+        const { sessions } = await res.json();
+        setOptions(
+          sessions.map((session) => ({
+            id: session.id,
+            label: session.title ?? "Untitled",
+            description: new Date(session.createdAt).toLocaleString(),
+          })),
+        );
+      } catch {
+        // Server unreachable — leave the list empty (shows emptyText).
+      }
+    }
+    load();
+  }, []);
+
   return (
     <SearchDialog
       title="Sessions"
       placeholder="Search sessions…"
       emptyText="No saved sessions yet."
-      options={[]}
-      onSelect={(option) => ctx.navigate(`/sessions/${option.id}`)}
+      options={options}
+      onSelect={() => {}}
     />
   );
 }
