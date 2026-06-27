@@ -30,6 +30,8 @@ interface UseCommandPopoverResult {
   // Event wiring for <textarea>.
   submit: () => void;
   onContentChange: () => void;
+  // Close the popover without submitting (used by the text area's Ctrl+C layer).
+  dismiss: () => void;
 }
 
 // All of the chat command-palette behaviour: detecting a "/command" being typed,
@@ -88,11 +90,12 @@ export function useCommandPopover({
     setSelected(0);
   };
 
-  // While the popover is open the arrow keys, Enter and Escape drive it instead
-  // of the textarea. useKeyboard handlers run before the focused renderable, so
+  // While the popover is open the arrow keys and Enter drive it instead of the
+  // textarea. useKeyboard handlers run before the focused renderable, so
   // preventDefault() stops the textarea from also moving its cursor or
   // submitting. When closed we bail and the textarea behaves normally (Enter
-  // then flows through submit() above).
+  // then flows through submit() above). Escape/Ctrl+C are owned by the text
+  // area's layer (see chat-text-area.tsx), which calls dismiss().
   useKeyboard((key) => {
     if (!open) return;
     switch (key.name) {
@@ -103,10 +106,6 @@ export function useCommandPopover({
       case "down":
         key.preventDefault();
         setSelected((i) => (i + 1) % matches.length);
-        break;
-      case "escape":
-        key.preventDefault();
-        reset();
         break;
       case "return":
       case "enter":
@@ -130,5 +129,6 @@ export function useCommandPopover({
     },
     submit,
     onContentChange,
+    dismiss: reset,
   };
 }

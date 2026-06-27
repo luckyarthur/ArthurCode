@@ -7,11 +7,12 @@ import {
   type ReactNode,
 } from "react";
 import { TextAttributes } from "@opentui/core";
-import { useKeyboard } from "@opentui/react";
+import { useLayer } from "../lib/layers";
 
 // A minimal modal dialog system in three composable pieces:
-//   - DialogProvider — state (which dialog is open) + the Escape-to-close key.
-//   - DialogOverlay  — the full-screen dimmed backdrop that centres a dialog.
+//   - DialogProvider — state (which dialog is currently open).
+//   - DialogOverlay  — the full-screen dimmed backdrop; registers a keyboard
+//                      layer while open so Escape / Ctrl+C close the dialog.
 //   - Dialog         — a titled panel with an "escape" button.
 // Open one from anywhere under the provider with useDialog().open(<Dialog .../>).
 
@@ -35,16 +36,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => setContent(null), []);
   const value = useMemo(() => ({ open, close }), [open, close]);
 
-  // While a dialog is open it's modal: Escape closes it and every other key is
-  // swallowed so it can't leak to the screen behind, which stays mounted (and,
-  // in our case, still has a focused textarea). useKeyboard runs before the
-  // focused renderable, so preventDefault() keeps the background inert.
-  useKeyboard((key) => {
-    if (!content) return;
-    key.preventDefault();
-    if (key.name === "escape") close();
-  });
-
   return (
     <DialogContext.Provider value={value}>
       {children}
@@ -58,6 +49,17 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 // via zIndex; clicks on the backdrop are absorbed (the overlay is the top hit
 // target), keeping the dialog modal.
 export function DialogOverlay({ children }: { children: ReactNode }) {
+  const { close } = useDialog();
+  // Topmost layer while mounted (i.e. while a dialog is open): claim Escape and
+  // Ctrl+C to close. On unmount it unregisters and routing falls back to the
+  // layer below — usually the chat text area.
+  useLayer("dialog", (key) => {
+    if (key.name === "escape" || (key.ctrl && key.name === "c")) {
+      close();
+      return true;
+    }
+    return false;
+  });
   return (
     <box
       position="absolute"
