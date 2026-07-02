@@ -7,7 +7,7 @@ import { useThemeControls, type ThemeName } from "../lib/theme";
 // but that's only a preview — it's committed on select (Enter/click) and
 // reverted if the dialog is dismissed (Escape/backdrop) without selecting.
 export function ThemeDialog() {
-  const { name, names, setTheme } = useThemeControls();
+  const { name, names, setTheme, saveTheme } = useThemeControls();
 
   // The theme in effect when the dialog opened. Captured once (a ref keeps only
   // the first render's value), since `name` changes underfoot as we preview.
@@ -40,7 +40,7 @@ export function ThemeDialog() {
       onHighlight={(option) => setTheme(option.id as ThemeName)}
       onSelect={(option) => {
         committed.current = true;
-        setTheme(option.id as ThemeName);
+        saveTheme(option.id as ThemeName); // commit: switch + persist to config
       }}
     />
   );

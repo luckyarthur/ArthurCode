@@ -1,10 +1,12 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { readConfig, writeConfig } from "./config";
 
 // The single source of truth for every colour the CLI paints. Colours are named
 // by *role* (what they mean) rather than by hue, so a component asks for
@@ -72,11 +74,17 @@ export function resolveThemeName(name: string | undefined): ThemeName {
 }
 
 // The theme picker's handle on the provider: the active name, the names to pick
-// from, and a setter to switch at runtime.
+// from, a live setter, and a persisting setter.
 export interface ThemeControls {
   name: ThemeName;
   names: ThemeName[];
+  // Switch the active theme for this session only (used to preview). Cheap —
+  // safe to call on every highlight.
   setTheme: (name: ThemeName) => void;
+  // Switch *and* persist to the config file, so the choice survives restarts
+  // (used to commit a selection). Kept separate from setTheme so previewing
+  // doesn't thrash the file.
+  saveTheme: (name: ThemeName) => void;
 }
 
 // Two contexts: the palette (read by every component via useTheme) and the
@@ -97,15 +105,26 @@ export function ThemeProvider({
   children: ReactNode;
 }) {
   const [name, setName] = useState<ThemeName>(
-    () => initialTheme ?? resolveThemeName(process.env.CLI_THEME),
+    () =>
+      // Precedence: an explicit prop (tests) > the persisted config > CLI_THEME
+      // (the first-run default before anything is saved) > "default". Config
+      // wins over the env var so a choice made in the /theme picker sticks even
+      // when the shipped .env sets CLI_THEME.
+      initialTheme ??
+      resolveThemeName(readConfig().theme ?? process.env.CLI_THEME),
   );
+  const saveTheme = useCallback((next: ThemeName) => {
+    setName(next);
+    writeConfig({ theme: next });
+  }, []);
   const controls = useMemo<ThemeControls>(
     () => ({
       name,
       names: Object.keys(themes) as ThemeName[],
       setTheme: setName,
+      saveTheme,
     }),
-    [name],
+    [name, saveTheme],
   );
   return (
     <ThemeContext.Provider value={themes[name]}>
