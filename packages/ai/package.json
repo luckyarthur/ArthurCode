@@ -6,6 +6,7 @@
   "main": "./src/agent.ts",
   "exports": {
     ".": "./src/agent.ts",
+    "./models": "./src/models.ts",
     "./react": "./src/react.ts",
     "./tools": "./src/tools/index.ts",
     "./tools/runtime": "./src/tools/runtime.ts"
