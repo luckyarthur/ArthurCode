@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router";
 import { useRenderer } from "@opentui/react";
 import { useDialog, type DialogContextValue } from "../components/dialog";
+import { useToast, type ToastApi } from "../components/toast";
 
 // Slash commands for the chat input. Three pieces live here so adding a command
 // is a one-stop edit:
@@ -29,6 +30,9 @@ export interface CommandContext {
   // `dialog.open("sessions")` / `dialog.open("theme")` — a command names the
   // dialog it wants; it never constructs one.
   dialog: DialogContextValue;
+  // Fire toast notifications. `/info` / `/error` / `/success` use this to raise
+  // one of each variant.
+  toast: ToastApi;
 }
 
 export interface Command {
@@ -65,6 +69,27 @@ const COMMANDS: Command[] = [
     description: "Switch the colour theme",
     run: (ctx) => {
       ctx.dialog.open("theme");
+    },
+  },
+  {
+    name: "success",
+    description: "Show a success toast",
+    run: ({ toast }) => {
+      toast.success("Success — everything worked.");
+    },
+  },
+  {
+    name: "error",
+    description: "Show an error toast",
+    run: ({ toast }) => {
+      toast.error("Error — something went wrong.");
+    },
+  },
+  {
+    name: "info",
+    description: "Show an info toast",
+    run: ({ toast }) => {
+      toast.info("Info — just so you know.");
     },
   },
   {
@@ -123,5 +148,6 @@ export function useRunCommand(): (command: Command) => void {
   const navigate = useNavigate();
   const renderer = useRenderer();
   const dialog = useDialog();
-  return (command) => command.run({ navigate, renderer, dialog });
+  const toast = useToast();
+  return (command) => command.run({ navigate, renderer, dialog, toast });
 }

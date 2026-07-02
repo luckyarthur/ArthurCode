@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router";
 import { router } from "./router";
 import { LayerProvider } from "./lib/layers";
 import { ThemeProvider } from "./lib/theme";
+import { ToastProvider } from "./components/toast";
 
 // exitOnCtrlC: false — the LayerProvider owns Ctrl+C routing (clear input / close
 // the top layer / quit only when nothing claims it). If OpenTUI kept its default
@@ -11,9 +12,11 @@ import { ThemeProvider } from "./lib/theme";
 const renderer = await createCliRenderer({ exitOnCtrlC: false });
 createRoot(renderer).render(
   <ThemeProvider>
-    <LayerProvider>
-      <RouterProvider router={router} />
-    </LayerProvider>
+    <ToastProvider>
+      <LayerProvider>
+        <RouterProvider router={router} />
+      </LayerProvider>
+    </ToastProvider>
   </ThemeProvider>,
 );
 
