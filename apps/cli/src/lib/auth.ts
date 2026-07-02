@@ -1,14 +1,21 @@
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import { readAuth, saveAuth, clearAuth, type Auth } from "./config";
+import * as client from "openid-client";
+import {
+  readCredentials,
+  saveCredentials,
+  clearCredentials,
+  type Credentials,
+} from "./credentials";
 import { debugLog } from "./debug-log";
 
-// Browser-based OAuth (Clerk, PKCE) for the CLI. `/login` opens Clerk's hosted
-// sign-in in the browser; a throwaway loopback server catches the redirect;
-// we finish the authorization-code + PKCE exchange locally and persist the
-// tokens (lib/config). No client secret — this is a public client, which is why
-// PKCE (not a secret) proves the exchange. All endpoints are discovered from the
-// issuer's OIDC document, so only the issuer + client id need configuring.
+// Browser-based OAuth (Clerk, PKCE) for the CLI, built on openid-client. The
+// library owns the security-sensitive mechanics — PKCE verifier/challenge,
+// authorize-URL assembly, code→token exchange, refresh, and response validation
+// — while this module orchestrates the flow: open the browser, catch the
+// redirect on a throwaway loopback server, and persist the session
+// (lib/credentials). Public client — PKCE proves the exchange, so no client
+// secret is stored anywhere. Endpoints come from OIDC discovery, so only the
+// issuer + client id need configuring.
 
 interface OAuthConfig {
   issuer: string;
@@ -32,54 +39,30 @@ function oauthConfig(): OAuthConfig {
   return { issuer, clientId, port, redirectUri: `http://localhost:${port}/callback` };
 }
 
-interface Endpoints {
-  authorizationEndpoint: string;
-  tokenEndpoint: string;
-}
-
-// OIDC discovery, cached per process. Clerk publishes the authorize/token URLs
-// (and more) at <issuer>/.well-known/openid-configuration.
-let endpoints: Endpoints | null = null;
-async function discover(issuer: string): Promise<Endpoints> {
-  if (endpoints) return endpoints;
-  const res = await fetch(new URL("/.well-known/openid-configuration", issuer));
-  if (!res.ok) throw new Error(`OIDC discovery failed (${res.status})`);
-  const doc = (await res.json()) as {
-    authorization_endpoint?: string;
-    token_endpoint?: string;
-  };
-  if (!doc.authorization_endpoint || !doc.token_endpoint) {
-    throw new Error("OIDC discovery document is missing endpoints");
+// The discovered openid-client Configuration, cached per process. client.None()
+// marks this a public client (token-endpoint auth "none"); discovery fetches the
+// authorize/token/jwks endpoints from <issuer>/.well-known/openid-configuration.
+let configuration: client.Configuration | null = null;
+async function discover(
+  issuer: string,
+  clientId: string,
+): Promise<client.Configuration> {
+  if (!configuration) {
+    configuration = await client.discovery(
+      new URL(issuer),
+      clientId,
+      undefined,
+      client.None(),
+    );
   }
-  endpoints = {
-    authorizationEndpoint: doc.authorization_endpoint,
-    tokenEndpoint: doc.token_endpoint,
-  };
-  return endpoints;
+  return configuration;
 }
 
-// PKCE: a high-entropy verifier kept locally, and its SHA-256 challenge sent in
-// the authorize request. Clerk ties the later code→token exchange to the
-// verifier, so an intercepted code is useless without it.
-function pkcePair(): { verifier: string; challenge: string } {
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  return { verifier, challenge };
-}
-
-interface CallbackResult {
-  code: string;
-}
-
-// Spin up the loopback server and resolve once Clerk redirects to /callback.
-// Validates `state` (CSRF), shows the browser a friendly "return to your
-// terminal" page, then shuts the server down. Rejects on error, state mismatch,
-// or timeout so `/login` never hangs forever.
-function awaitCallback(
-  port: number,
-  expectedState: string,
-  timeoutMs = 120_000,
-): Promise<CallbackResult> {
+// Spin up the loopback server and resolve with the full redirect URL once Clerk
+// hits /callback. Shows the browser a "return to your terminal" page, then shuts
+// down. Rejects on an explicit error or timeout so `/login` never hangs forever.
+// State/CSRF and code validation are done by openid-client from this URL.
+function awaitCallback(port: number, timeoutMs = 120_000): Promise<URL> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const page = (msg: string) =>
@@ -96,17 +79,15 @@ function awaitCallback(
           return new Response("Not found", { status: 404 });
         }
         const error = url.searchParams.get("error");
-        const code = url.searchParams.get("code");
-        const state = url.searchParams.get("state");
         if (error) {
           finish(() => reject(new Error(`authorization denied: ${error}`)));
           return page("Sign-in failed. You can close this tab.");
         }
-        if (!code || state !== expectedState) {
-          finish(() => reject(new Error("invalid callback (state mismatch)")));
+        if (!url.searchParams.get("code")) {
+          finish(() => reject(new Error("invalid callback")));
           return page("Sign-in failed. You can close this tab.");
         }
-        finish(() => resolve({ code }));
+        finish(() => resolve(url));
         return page("You're signed in. Return to your terminal.");
       },
     });
@@ -127,69 +108,31 @@ function awaitCallback(
   });
 }
 
-interface TokenResponse {
-  access_token: string;
-  refresh_token?: string;
-  id_token?: string;
-  expires_in?: number;
-}
-
-// The form-encoded token exchange, shared by the authorization-code and
-// refresh-token grants.
-async function tokenRequest(
-  tokenEndpoint: string,
-  params: Record<string, string>,
-): Promise<TokenResponse> {
-  const res = await fetch(tokenEndpoint, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(params),
-  });
-  if (!res.ok) throw new Error(`token endpoint returned ${res.status}`);
-  return (await res.json()) as TokenResponse;
-}
-
 export interface SignedInUser {
   id: string;
   email?: string;
   name?: string;
 }
 
-// Decode a JWT payload without verifying — safe here because the token came
-// straight from Clerk's token endpoint over TLS, and it's only used to show the
-// user their own name/email. The server independently verifies the access token.
-function decodeClaims(jwt: string): Record<string, unknown> {
-  const payload = jwt.split(".")[1];
-  if (!payload) return {};
-  try {
-    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return {};
-  }
-}
-
 const asString = (v: unknown): string | undefined =>
   typeof v === "string" ? v : undefined;
 
+type Tokens = Awaited<ReturnType<typeof client.authorizationCodeGrant>>;
+
 // Persist a token response, carrying prior fields forward when a grant omits
-// them (a refresh may return no id_token and no new refresh_token). Returns the
-// user for display.
-function persist(tokens: TokenResponse, prior?: Auth): SignedInUser {
-  const claims = tokens.id_token ? decodeClaims(tokens.id_token) : {};
-  const fromToken = claims.sub
-    ? {
-        id: String(claims.sub),
-        email: asString(claims.email),
-        name: asString(claims.name),
-      }
+// them (a refresh may return no id_token and no new refresh_token). The id-token
+// claims give the user's display info. Returns the user for display.
+function persist(tokens: Tokens, prior?: Credentials): SignedInUser {
+  const claims = tokens.claims();
+  const fromToken = claims
+    ? { id: claims.sub, email: asString(claims.email), name: asString(claims.name) }
     : undefined;
   const user = fromToken ?? prior?.user;
-  saveAuth({
+  const expiresIn = tokens.expiresIn();
+  saveCredentials({
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token ?? prior?.refreshToken,
-    expiresAt: tokens.expires_in
-      ? Date.now() + tokens.expires_in * 1000
-      : undefined,
+    expiresAt: expiresIn !== undefined ? Date.now() + expiresIn * 1000 : undefined,
     user,
   });
   return user ?? { id: "" };
@@ -210,36 +153,32 @@ function openBrowser(url: string): void {
   }
 }
 
-// Run the full login: PKCE authorize → browser → loopback callback → code
-// exchange → persist. Returns the signed-in user. Throws on any failure so the
-// caller can toast the reason.
+// Run the full login: discovery → PKCE authorize → browser → loopback callback →
+// code exchange → persist. openid-client validates state and the response.
+// Returns the signed-in user; throws on any failure so the caller can toast it.
 export async function login(): Promise<SignedInUser> {
   const { issuer, clientId, port, redirectUri } = oauthConfig();
-  const { authorizationEndpoint, tokenEndpoint } = await discover(issuer);
+  const config = await discover(issuer, clientId);
 
-  const { verifier, challenge } = pkcePair();
-  const state = randomBytes(16).toString("base64url");
-  const callback = awaitCallback(port, state);
+  const codeVerifier = client.randomPKCECodeVerifier();
+  const codeChallenge = await client.calculatePKCECodeChallenge(codeVerifier);
+  const state = client.randomState();
 
-  const authUrl = new URL(authorizationEndpoint);
-  authUrl.search = new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
+  const callback = awaitCallback(port);
+
+  const authUrl = client.buildAuthorizationUrl(config, {
     redirect_uri: redirectUri,
     scope: "openid profile email offline_access",
-    state,
-    code_challenge: challenge,
+    code_challenge: codeChallenge,
     code_challenge_method: "S256",
-  }).toString();
-  openBrowser(authUrl.toString());
+    state,
+  });
+  openBrowser(authUrl.href);
 
-  const { code } = await callback;
-  const tokens = await tokenRequest(tokenEndpoint, {
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri,
-    client_id: clientId,
-    code_verifier: verifier,
+  const currentUrl = await callback;
+  const tokens = await client.authorizationCodeGrant(config, currentUrl, {
+    pkceCodeVerifier: codeVerifier,
+    expectedState: state,
   });
   return persist(tokens);
 }
@@ -248,17 +187,13 @@ export async function login(): Promise<SignedInUser> {
 // token, or null when there's nothing to refresh with or the grant fails (in
 // which case the caller should treat the user as signed out).
 export async function refresh(): Promise<string | null> {
-  const auth = readAuth();
-  if (!auth?.refreshToken) return null;
+  const creds = readCredentials();
+  if (!creds?.refreshToken) return null;
   try {
     const { issuer, clientId } = oauthConfig();
-    const { tokenEndpoint } = await discover(issuer);
-    const tokens = await tokenRequest(tokenEndpoint, {
-      grant_type: "refresh_token",
-      refresh_token: auth.refreshToken,
-      client_id: clientId,
-    });
-    persist(tokens, auth);
+    const config = await discover(issuer, clientId);
+    const tokens = await client.refreshTokenGrant(config, creds.refreshToken);
+    persist(tokens, creds);
     return tokens.access_token;
   } catch (error) {
     debugLog("token refresh failed", error);
@@ -269,22 +204,22 @@ export async function refresh(): Promise<string | null> {
 // The current access token for attaching to requests, refreshing first if it's
 // expired (30s skew). null when signed out or the refresh fails.
 export async function getAccessToken(): Promise<string | null> {
-  const auth = readAuth();
-  if (!auth) return null;
-  if (!auth.expiresAt || auth.expiresAt - 30_000 > Date.now()) {
-    return auth.accessToken;
+  const creds = readCredentials();
+  if (!creds) return null;
+  if (!creds.expiresAt || creds.expiresAt - 30_000 > Date.now()) {
+    return creds.accessToken;
   }
   return refresh();
 }
 
 export function isSignedIn(): boolean {
-  return readAuth() !== undefined;
+  return readCredentials() !== undefined;
 }
 
 export function currentUser(): SignedInUser | undefined {
-  return readAuth()?.user;
+  return readCredentials()?.user;
 }
 
 export function logout(): void {
-  clearAuth();
+  clearCredentials();
 }
