@@ -10,12 +10,14 @@ import type { LanguageModelUsage } from 'ai'
 const LOG_PATH = join(import.meta.dir, '..', 'usage.log')
 
 export async function recordUsage(entry: {
+  userId: string
   provider: string
   model: string
   usage: LanguageModelUsage
 }): Promise<void> {
   const line = JSON.stringify({
     ts: new Date().toISOString(),
+    userId: entry.userId,
     provider: entry.provider,
     model: entry.model,
     inputTokens: entry.usage.inputTokens ?? null,
@@ -37,18 +39,22 @@ export interface UsageTotals {
   totalTokens: number
 }
 
-// Only the fields we sum. Each was written as `number | null` by recordUsage,
-// but parse defensively (nullish) so a hand-edited or partial line can't throw.
+// The fields we read: userId to filter by owner, plus the token counts to sum.
+// Each was written as `number | null` by recordUsage, but parse defensively
+// (nullish) so a hand-edited or partial line can't throw. userId is optional so
+// pre-auth lines (written before this change) parse but never match a caller.
 const entrySchema = z.object({
+  userId: z.string().nullish(),
   inputTokens: z.number().nullish(),
   outputTokens: z.number().nullish(),
   totalTokens: z.number().nullish(),
 })
 
-// Read the JSONL audit and fold it into running totals. Tolerant by design:
-// a missing file means "nothing logged yet" (all zeros), and any malformed
-// line is skipped rather than aborting the whole tally.
-export async function readUsageTotals(): Promise<UsageTotals> {
+// Read the JSONL audit and fold the caller's entries into running totals.
+// Tolerant by design: a missing file means "nothing logged yet" (all zeros),
+// and any malformed line is skipped rather than aborting the whole tally. Only
+// lines whose userId matches are counted, so the totals are per-user.
+export async function readUsageTotals(userId: string): Promise<UsageTotals> {
   const totals: UsageTotals = {
     requests: 0,
     inputTokens: 0,
@@ -70,7 +76,7 @@ export async function readUsageTotals(): Promise<UsageTotals> {
       continue
     }
     const parsed = entrySchema.safeParse(json)
-    if (!parsed.success) continue
+    if (!parsed.success || parsed.data.userId !== userId) continue
     totals.requests += 1
     totals.inputTokens += parsed.data.inputTokens ?? 0
     totals.outputTokens += parsed.data.outputTokens ?? 0

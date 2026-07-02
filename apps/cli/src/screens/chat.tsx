@@ -9,6 +9,7 @@ import { ChatMessage } from "../components/chat-message";
 import { ChatTextArea } from "../components/chat-text-area";
 import { TokenUsage } from "../components/token-usage";
 import { useRunCommand } from "../lib/commands";
+import { getAccessToken } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 
 const chatStateSchema = z.object({ input: z.string() });
@@ -37,6 +38,13 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     api: client.sessions[":id"].messages
       .$url({ param: { id: sessionId } })
       .toString(),
+    // The streaming turn goes through the raw transport (not the RPC client), so
+    // attach the bearer here too. getAccessToken refreshes an expired token
+    // before the request, keeping the authenticated stream in sync with the API.
+    headers: async (): Promise<Record<string, string>> => {
+      const token = await getAccessToken();
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    },
   });
 
   const runCommand = useRunCommand();

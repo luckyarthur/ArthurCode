@@ -10,16 +10,18 @@ import { recordUsage } from './usage-log'
 //
 // Mirrors chatProvider(): a factory rather than a module-level singleton so the
 // provider stays swappable at runtime via LLM_PROVIDER without a restart.
-export function chatAgent() {
+export function chatAgent(userId: string) {
   const { model, providerOptions } = chatProvider()
   return createChatAgent({
     model,
     providerOptions,
     // Fire-and-forget local token audit; recordUsage swallows its own errors, so
     // a failed write never affects the streamed response. The provider/model ids
-    // come from the model we just selected.
+    // come from the model we just selected, and userId scopes the audit to the
+    // caller so GET /usage totals are per-user.
     onUsage: (usage) => {
       recordUsage({
+        userId,
         provider: model.provider,
         model: model.modelId,
         usage,

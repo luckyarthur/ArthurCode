@@ -2,6 +2,7 @@ import { useNavigate } from "react-router";
 import { useRenderer } from "@opentui/react";
 import { useDialog, type DialogContextValue } from "../components/dialog";
 import { useToast, type ToastApi } from "../components/toast";
+import { login, logout, type SignedInUser } from "./auth";
 
 // Slash commands for the chat input. Three pieces live here so adding a command
 // is a one-stop edit:
@@ -43,6 +44,20 @@ export interface Command {
   run: (ctx: CommandContext) => void;
 }
 
+// The /login browser flow, factored out of the command so it can `await` while
+// the command's `run` stays synchronous. Owns its own user feedback: a toast on
+// start, then success (with who you signed in as) or the failure reason.
+async function signIn(toast: ToastApi): Promise<void> {
+  try {
+    toast.info("Opening your browser to sign in…");
+    const user: SignedInUser = await login();
+    const who = user.email ?? user.name ?? "your account";
+    toast.success(`Signed in as ${who}`);
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : "Sign-in failed");
+  }
+}
+
 // The registry. To add a command, add an entry — nothing else changes.
 const COMMANDS: Command[] = [
   {
@@ -69,6 +84,23 @@ const COMMANDS: Command[] = [
     description: "Switch the colour theme",
     run: (ctx) => {
       ctx.dialog.open("theme");
+    },
+  },
+  {
+    name: "login",
+    description: "Sign in with your browser",
+    run: ({ toast }) => {
+      // Kicks off the async browser flow; signIn owns the toasts. Called as a
+      // statement (not void-ed) per the repo's no-fire-and-forget rule.
+      signIn(toast);
+    },
+  },
+  {
+    name: "logout",
+    description: "Sign out",
+    run: ({ toast }) => {
+      logout();
+      toast.info("Signed out.");
     },
   },
   {

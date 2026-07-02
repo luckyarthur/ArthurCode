@@ -13,18 +13,19 @@ import type { UIMessage } from 'ai'
 // response, so a DB failure is logged and swallowed — exactly like recordUsage.
 export async function persistChat(input: {
   sessionId: string
+  userId: string
   messages: UIMessage[]
 }): Promise<void> {
   try {
     // The session row is normally created up front by `POST /sessions`, so this
     // upsert lands on the update branch and bumps updatedAt to mark last
-    // activity; the create branch is a safety net if the row is somehow missing.
-    // We set updatedAt explicitly because @updatedAt is skipped on an empty
-    // update payload (Prisma only auto-stamps it when the update changes
-    // something).
+    // activity; the create branch is a safety net if the row is somehow missing
+    // (and must carry the owner, since userId is required). We set updatedAt
+    // explicitly because @updatedAt is skipped on an empty update payload
+    // (Prisma only auto-stamps it when the update changes something).
     await prisma.session.upsert({
       where: { id: input.sessionId },
-      create: { id: input.sessionId },
+      create: { id: input.sessionId, userId: input.userId },
       update: { updatedAt: new Date() },
     })
 

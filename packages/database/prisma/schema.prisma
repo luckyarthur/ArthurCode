@@ -21,10 +21,16 @@ enum Role {
 
 model Session {
   id        String    @id @default(uuid())
+  // The Clerk user id (the verified token's `sub`) that owns this session. Every
+  // session read/write is scoped to it, so a user only ever sees their own.
+  userId    String
   title     String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   messages  Message[]
+
+  // Sessions are always listed for one user, most-recent-first.
+  @@index([userId, updatedAt])
 }
 
 model Message {

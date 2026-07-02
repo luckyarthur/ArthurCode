@@ -12,10 +12,22 @@ import { executeTool } from "./tools/runtime";
 // (apps/cli → @arthurcode/ai → apps/cli). This module pulls in @ai-sdk/react and,
 // transitively, the filesystem executors (./tools/runtime), so it is CLI-only —
 // the server never imports "@arthurcode/ai/react".
-export function useChatAgent({ api, id }: { api: string; id: string }) {
+export function useChatAgent({
+  api,
+  id,
+  headers,
+}: {
+  api: string;
+  id: string;
+  // Optional per-request headers (may be async) forwarded to the transport — the
+  // CLI passes an `Authorization: Bearer` provider here so the streaming turn is
+  // authenticated. Kept as an injected callback so this package never imports an
+  // app's auth/config (same reason `api` is injected, not derived from a client).
+  headers?: () => Promise<Record<string, string>> | Record<string, string>;
+}) {
   const chat = useChat({
     id,
-    transport: new DefaultChatTransport({ api }),
+    transport: new DefaultChatTransport({ api, headers }),
     // The server declares the file tools but never runs them; each tool call is
     // executed here, on the user's machine, against the launch directory. The
     // guardrail inside executeTool confines every path to that directory, so a
