@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
 import { Dialog, useDialog } from "./dialog";
+import { useTheme } from "../lib/theme";
 
 // A reusable Dialog variant: a titled dialog that always pairs a search bar with
 // a filterable list of options in a <scrollbox>. Generic over what an option is
@@ -27,6 +28,14 @@ interface SearchDialogProps {
   title: string;
   options: SearchOption[];
   onSelect: (option: SearchOption) => void;
+  // Fired when the highlighted option changes (arrow keys or hover), including
+  // once on mount for the initial highlight. Lets a caller preview the highlight
+  // (e.g. the theme picker sets the active theme live) before it's committed via
+  // onSelect. Distinct from onSelect, which fires only on Enter/click.
+  onHighlight?: (option: SearchOption) => void;
+  // Which option to highlight when the dialog opens (by id). Defaults to the
+  // first row. Use it to open on the "current" item rather than the top.
+  initialSelectedId?: string;
   placeholder?: string;
   emptyText?: string;
 }
@@ -37,13 +46,23 @@ export function SearchDialog({
   title,
   options,
   onSelect,
+  onHighlight,
+  initialSelectedId,
   placeholder = "Search…",
   emptyText = "No matches",
 }: SearchDialogProps) {
   const { close } = useDialog();
+  const theme = useTheme();
   const scrollRef = useRef<ScrollBoxRenderable>(null);
   const queryRef = useRef("");
-  const selectedRef = useRef(0);
+  // Start the highlight on initialSelectedId if given (only the first render's
+  // value is kept — a ref ignores later args), else the first row.
+  const selectedRef = useRef(
+    Math.max(
+      0,
+      options.findIndex((option) => option.id === initialSelectedId),
+    ),
+  );
   const [, repaint] = useReducer((n: number) => n + 1, 0);
 
   const matching = (query: string) =>
@@ -51,6 +70,7 @@ export function SearchDialog({
       option.label.toLowerCase().includes(query.toLowerCase()),
     );
   const filtered = matching(queryRef.current);
+  const highlighted = filtered[selectedRef.current];
 
   const choose = (option: SearchOption) => {
     onSelect(option);
@@ -58,10 +78,19 @@ export function SearchDialog({
   };
 
   // Keep the highlighted row visible as the selection moves (wheel scrolling is
-  // already native to <scrollbox>; this handles keyboard navigation).
+  // already native to <scrollbox>; this handles keyboard navigation), and notify
+  // onHighlight when the highlighted option actually changes. Driving the
+  // callback off the rendered highlight — rather than each key/hover handler —
+  // means it fires once per change (mount included) and never loops when the
+  // preview re-renders us.
+  const lastHighlightedId = useRef<string | null>(null);
   useEffect(() => {
-    const option = filtered[selectedRef.current];
-    if (option) scrollRef.current?.scrollChildIntoView(option.id);
+    if (highlighted) scrollRef.current?.scrollChildIntoView(highlighted.id);
+    const id = highlighted?.id ?? null;
+    if (id !== lastHighlightedId.current) {
+      lastHighlightedId.current = id;
+      if (highlighted) onHighlight?.(highlighted);
+    }
   });
 
   // The dialog reads keys directly: arrows + Enter drive the list,
@@ -136,7 +165,9 @@ export function SearchDialog({
                 flexDirection="row"
                 gap={1}
                 paddingX={1}
-                backgroundColor={isSelected ? "cyan" : undefined}
+                backgroundColor={
+                  isSelected ? theme.selectionBackground : undefined
+                }
                 onMouseOver={() => {
                   selectedRef.current = index;
                   repaint();
@@ -147,14 +178,14 @@ export function SearchDialog({
                 }}
               >
                 <text
-                  fg={isSelected ? "black" : undefined}
+                  fg={isSelected ? theme.selectionForeground : undefined}
                   attributes={isSelected ? TextAttributes.BOLD : undefined}
                 >
                   {option.label}
                 </text>
                 {option.description ? (
                   <text
-                    fg={isSelected ? "black" : undefined}
+                    fg={isSelected ? theme.selectionForeground : undefined}
                     attributes={isSelected ? undefined : TextAttributes.DIM}
                   >
                     {option.description}

@@ -3,15 +3,18 @@ import { createRoot } from "@opentui/react";
 import { RouterProvider } from "react-router";
 import { router } from "./router";
 import { LayerProvider } from "./lib/layers";
+import { ThemeProvider } from "./lib/theme";
 
 // exitOnCtrlC: false — the LayerProvider owns Ctrl+C routing (clear input / close
 // the top layer / quit only when nothing claims it). If OpenTUI kept its default
 // it would tear down the renderer before our provider ever saw the key.
 const renderer = await createCliRenderer({ exitOnCtrlC: false });
 createRoot(renderer).render(
-  <LayerProvider>
-    <RouterProvider router={router} />
-  </LayerProvider>,
+  <ThemeProvider>
+    <LayerProvider>
+      <RouterProvider router={router} />
+    </LayerProvider>
+  </ThemeProvider>,
 );
 
 // OpenTUI puts the terminal into raw mode with mouse tracking enabled. It

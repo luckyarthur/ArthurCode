@@ -1,0 +1,132 @@
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+// The single source of truth for every colour the CLI paints. Colours are named
+// by *role* (what they mean) rather than by hue, so a component asks for
+// `theme.danger` instead of "red" and the whole palette can be swapped in one
+// place. Values are OpenTUI colour strings — a named colour ("cyan"), a hex
+// literal ("#1e1e2e"), or an rgba() string — exactly what `fg` /
+// `backgroundColor` already accept.
+export interface Theme {
+  // Foreground text roles.
+  accent: string; // interactive / branded text — command list, the "you" label
+  success: string; // positive output — the "assistant" label
+  danger: string; // errors and failure states
+
+  // A highlighted row in a list or popover (the item Enter/click will act on):
+  // a filled background with contrasting text.
+  selectionBackground: string;
+  selectionForeground: string;
+
+  // Modal surfaces.
+  surface: string; // a dialog panel's background
+  scrim: string; // the dimmed backdrop drawn behind a modal
+}
+
+// The theme used unless another is selected. Additional themes are extra
+// objects of this same shape (see catppuccinMochaTheme below).
+export const defaultTheme: Theme = {
+  accent: "cyan",
+  success: "green",
+  danger: "red",
+  selectionBackground: "cyan",
+  selectionForeground: "black",
+  surface: "#1e1e2e",
+  scrim: "rgba(0,0,0,0.6)",
+};
+
+// An alternative palette: the full Catppuccin Mocha set. The default theme
+// already borrowed Mocha's base (#1e1e2e) for its surface; this commits to the
+// rest of that palette, so every role is a curated Mocha colour rather than a
+// raw ANSI name. The role mapping matches defaultTheme exactly — the accent
+// doubles as the selection fill, and the selected row's text flips to a dark
+// colour for contrast against it — so nothing but the values changes.
+export const catppuccinMochaTheme: Theme = {
+  accent: "#89dceb", // sky
+  success: "#a6e3a1", // green
+  danger: "#f38ba8", // red
+  selectionBackground: "#89dceb", // sky
+  selectionForeground: "#181825", // mantle — dark text on the bright fill
+  surface: "#181825", // mantle — a shade below the base for the dialog panel
+  scrim: "rgba(0,0,0,0.6)",
+};
+
+// Every theme we ship, keyed by name. Add a palette here and it becomes
+// selectable — nothing else needs to change.
+export const themes = {
+  default: defaultTheme,
+  mocha: catppuccinMochaTheme,
+} satisfies Record<string, Theme>;
+
+export type ThemeName = keyof typeof themes;
+
+// Resolve a theme *name*, falling back to "default" for an unset, blank, or
+// unrecognised value.
+export function resolveThemeName(name: string | undefined): ThemeName {
+  return name && name in themes ? (name as ThemeName) : "default";
+}
+
+// The theme picker's handle on the provider: the active name, the names to pick
+// from, and a setter to switch at runtime.
+export interface ThemeControls {
+  name: ThemeName;
+  names: ThemeName[];
+  setTheme: (name: ThemeName) => void;
+}
+
+// Two contexts: the palette (read by every component via useTheme) and the
+// controls (read only by the theme picker). Splitting them keeps useTheme's
+// return type a plain Theme, so making the theme settable touched no existing
+// consumer. The palette is seeded with defaultTheme so useTheme() is safe even
+// outside the provider (e.g. a dialog mounted through the modal overlay).
+const ThemeContext = createContext<Theme>(defaultTheme);
+const ThemeControlsContext = createContext<ThemeControls | null>(null);
+
+export function ThemeProvider({
+  initialTheme,
+  children,
+}: {
+  // Starting theme; defaults to the CLI_THEME env var (Bun auto-loads
+  // apps/cli/.env), then to "default". Overridable (e.g. for tests).
+  initialTheme?: ThemeName;
+  children: ReactNode;
+}) {
+  const [name, setName] = useState<ThemeName>(
+    () => initialTheme ?? resolveThemeName(process.env.CLI_THEME),
+  );
+  const controls = useMemo<ThemeControls>(
+    () => ({
+      name,
+      names: Object.keys(themes) as ThemeName[],
+      setTheme: setName,
+    }),
+    [name],
+  );
+  return (
+    <ThemeContext.Provider value={themes[name]}>
+      <ThemeControlsContext.Provider value={controls}>
+        {children}
+      </ThemeControlsContext.Provider>
+    </ThemeContext.Provider>
+  );
+}
+
+// Read the active theme. Call it in render and paint with the returned tokens
+// (`fg={theme.danger}`) instead of hardcoding a colour.
+export function useTheme(): Theme {
+  return useContext(ThemeContext);
+}
+
+// Switch the active theme (used by the /theme picker). Throws outside the
+// provider — unlike useTheme, there's no sensible default for a setter.
+export function useThemeControls(): ThemeControls {
+  const ctx = useContext(ThemeControlsContext);
+  if (!ctx)
+    throw new Error("useThemeControls must be used within a <ThemeProvider>");
+  return ctx;
+}

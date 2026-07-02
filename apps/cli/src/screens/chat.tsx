@@ -9,6 +9,7 @@ import { ChatMessage } from "../components/chat-message";
 import { ChatTextArea } from "../components/chat-text-area";
 import { TokenUsage } from "../components/token-usage";
 import { useRunCommand } from "../lib/commands";
+import { useTheme } from "../lib/theme";
 
 const chatStateSchema = z.object({ input: z.string() });
 
@@ -17,11 +18,13 @@ export function Chat() {
   // Home created the session. The route guarantees it at runtime; the guard
   // keeps the types honest and fails loudly if the route table ever drifts.
   const { id } = useParams();
-  if (!id) return <text fg="red">error: missing session id</text>;
+  const theme = useTheme();
+  if (!id) return <text fg={theme.danger}>error: missing session id</text>;
   return <SessionChat sessionId={id} />;
 }
 
 function SessionChat({ sessionId }: { sessionId: string }) {
+  const theme = useTheme();
   const parsed = chatStateSchema.safeParse(useLocation().state);
   const initialInput = parsed.success ? parsed.data.input : "";
 
@@ -56,7 +59,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         {status === "submitted" && (
           <text attributes={TextAttributes.DIM}>…</text>
         )}
-        {error && <text fg="red">error: {error.message}</text>}
+        {error && <text fg={theme.danger}>error: {error.message}</text>}
       </scrollbox>
       <TokenUsage />
       <ChatTextArea

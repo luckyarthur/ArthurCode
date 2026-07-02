@@ -8,16 +8,32 @@ import {
 } from "react";
 import { TextAttributes } from "@opentui/core";
 import { useLayer } from "../lib/layers";
+import { useTheme } from "../lib/theme";
 
 // A minimal modal dialog system in three composable pieces:
-//   - DialogProvider — state (which dialog is currently open).
+//   - DialogProvider — owns *which* dialog is open, by identity.
 //   - DialogOverlay  — the full-screen dimmed backdrop; registers a keyboard
 //                      layer while open so Escape / Ctrl+C close the dialog.
 //   - Dialog         — a titled panel with an "escape" button.
-// Open one from anywhere under the provider with useDialog().open(<Dialog .../>).
+//
+// The API is state-wise, not component-wise: a caller opens a dialog by *id*
+// (`open("sessions")`), never by handing over a component to render. The
+// provider holds a single `active` id and renders the one matching entry from
+// the `dialogs` registry it's given, so at most one dialog can ever be open —
+// opening one always replaces whatever was showing. The registry is wired at
+// the composition root (root-layout), which keeps this module free of any
+// concrete dialog and gives `open` an exhaustively-typed set of ids.
+
+// The set of dialogs the app can open. Adding one is a two-line change: extend
+// this union, then add its entry to the registry in root-layout (TypeScript
+// forces the second half — the registry is a Record over this union).
+export type DialogId = "sessions" | "theme";
 
 export interface DialogContextValue {
-  open: (content: ReactNode) => void;
+  // The open dialog's id, or null when none is open. Reactive.
+  active: DialogId | null;
+  // Show a dialog by id, replacing any currently open one.
+  open: (id: DialogId) => void;
   close: () => void;
 }
 
@@ -29,17 +45,28 @@ export function useDialog(): DialogContextValue {
   return ctx;
 }
 
-export function DialogProvider({ children }: { children: ReactNode }) {
-  const [content, setContent] = useState<ReactNode | null>(null);
+export function DialogProvider({
+  dialogs,
+  children,
+}: {
+  // id → the element to render for it. One entry per DialogId (enforced by the
+  // Record type). Supplied by the composition root so this module stays generic.
+  dialogs: Record<DialogId, ReactNode>;
+  children: ReactNode;
+}) {
+  const [active, setActive] = useState<DialogId | null>(null);
 
-  const open = useCallback((node: ReactNode) => setContent(node), []);
-  const close = useCallback(() => setContent(null), []);
-  const value = useMemo(() => ({ open, close }), [open, close]);
+  const open = useCallback((id: DialogId) => setActive(id), []);
+  const close = useCallback(() => setActive(null), []);
+  const value = useMemo(
+    () => ({ active, open, close }),
+    [active, open, close],
+  );
 
   return (
     <DialogContext.Provider value={value}>
       {children}
-      {content && <DialogOverlay>{content}</DialogOverlay>}
+      {active && <DialogOverlay>{dialogs[active]}</DialogOverlay>}
     </DialogContext.Provider>
   );
 }
@@ -50,6 +77,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 // target), keeping the dialog modal.
 export function DialogOverlay({ children }: { children: ReactNode }) {
   const { close } = useDialog();
+  const theme = useTheme();
   // Topmost layer while mounted (i.e. while a dialog is open): claim Escape and
   // Ctrl+C to close. On unmount it unregisters and routing falls back to the
   // layer below — usually the chat text area.
@@ -70,7 +98,7 @@ export function DialogOverlay({ children }: { children: ReactNode }) {
       zIndex={100}
       alignItems="center"
       justifyContent="center"
-      backgroundColor="rgba(0,0,0,0.6)"
+      backgroundColor={theme.scrim}
     >
       {children}
     </box>
@@ -87,11 +115,12 @@ interface DialogProps {
 
 export function Dialog({ title, escapeLabel = "esc", children }: DialogProps) {
   const { close } = useDialog();
+  const theme = useTheme();
   return (
     <box
       border
       borderStyle="rounded"
-      backgroundColor="#1e1e2e"
+      backgroundColor={theme.surface}
       flexDirection="column"
       gap={1}
       paddingX={2}

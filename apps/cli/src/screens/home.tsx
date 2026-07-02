@@ -7,10 +7,12 @@ import { TokenUsage } from "../components/token-usage";
 import { ChatTextArea } from "../components/chat-text-area";
 import { ScreenShell } from "../components/screen-shell";
 import { useRunCommand } from "../lib/commands";
+import { useTheme } from "../lib/theme";
 
 export function Home() {
   const navigate = useNavigate();
   const runCommand = useRunCommand();
+  const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
 
   // Mint the session on the server first, then route to /sessions/:id carrying
@@ -42,7 +44,7 @@ export function Home() {
       <box flexGrow={1} alignItems="center" justifyContent="center">
         <AsciiArt />
       </box>
-      {error && <text fg="red">{error}</text>}
+      {error && <text fg={theme.danger}>{error}</text>}
       <ServerStatus />
       <TokenUsage />
       <ChatTextArea onSubmit={startSession} onCommand={runCommand} />

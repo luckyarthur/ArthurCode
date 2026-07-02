@@ -10,13 +10,15 @@ import {
   type ToolUIPart,
   type UIMessage,
 } from "ai";
+import { useTheme } from "../lib/theme";
 
 type ToolPartUnion = ToolUIPart | DynamicToolUIPart;
 
 export function ChatMessage({ message }: { message: UIMessage }) {
+  const theme = useTheme();
   return (
     <box flexDirection="column">
-      <text fg={message.role === "user" ? "cyan" : "green"}>
+      <text fg={message.role === "user" ? theme.accent : theme.success}>
         {message.role === "user" ? "you" : "assistant"}
       </text>
       {message.parts.map((part, i) => (
@@ -60,8 +62,9 @@ function ToolErrorPart({
 }: {
   part: Extract<ToolPartUnion, { state: "output-error" }>;
 }) {
+  const theme = useTheme();
   return (
-    <text fg="red">
+    <text fg={theme.danger}>
       [{getToolName(part)}] {part.errorText}
     </text>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { client } from "../lib/client";
+import { useTheme } from "../lib/theme";
 
 // "checking" until the first poll lands (so the line shows `server: …` instead
 // of flashing "offline" on startup); "offline" when /health can't be reached at
@@ -14,6 +15,7 @@ type Health =
 
 export function ServerStatus() {
   const [health, setHealth] = useState<Health>({ state: "checking" });
+  const theme = useTheme();
 
   useEffect(() => {
     const check = () =>
@@ -41,7 +43,7 @@ export function ServerStatus() {
     // a session" isn't mistaken for the server itself being down.
     return (
       <text attributes={TextAttributes.DIM}>
-        server: ok · <span fg="red">database: down</span>
+        server: ok · <span fg={theme.danger}>database: down</span>
       </text>
     );
   }

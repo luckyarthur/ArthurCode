@@ -47,8 +47,9 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 
 ## Dialogs (`components/dialog.tsx`)
 
-- `DialogProvider` (state + modal Escape) / `DialogOverlay` (full-screen backdrop) / `Dialog` (titled panel + escape button). Open one with `useDialog().open(<SomeDialog … />)`; `SearchDialog` is the reusable search-bar-plus-scrollable-options variant.
-- **A dialog component must NOT call router/app context hooks (`useNavigate`, `useRenderer`, …) itself.** It's mounted through the overlay, which is not guaranteed to sit inside those providers' subtrees, so the hook throws. Instead, take the whole `CommandContext` as a `ctx` prop and use `ctx.navigate` / `ctx.renderer` / `ctx.dialog`. The opener (the command's `run`) passes its context in — `ctx.dialog.open(<SomeDialog ctx={ctx} />)` — giving the dialog the entire app API regardless of where the overlay is rendered.
+- `DialogProvider` (owns *which* dialog is open, by id) / `DialogOverlay` (full-screen backdrop + modal Escape/Ctrl+C) / `Dialog` (titled panel + escape button). `SearchDialog` is the reusable search-bar-plus-scrollable-options variant.
+- **The API is state-wise, not component-wise.** A caller opens a dialog by *id* — `useDialog().open("sessions")`, `ctx.dialog.open("theme")` — never by handing a component to `open`. The provider keeps a single `active` id and renders the one matching entry from its `dialogs` registry, so at most one dialog is ever open (opening one replaces whatever was showing). **Add a dialog in two steps:** extend the `DialogId` union in `dialog.tsx`, then add its `id → element` entry to the `DIALOGS` registry in `layouts/root-layout.tsx` — the `Record<DialogId, ReactNode>` type forces the second step. A command then opens it by that id.
+- **Dialogs use app hooks directly.** The registry is rendered by `DialogProvider`, which sits inside the full provider tree (theme → layers → router → root-layout), so a dialog may call `useTheme`, `useThemeControls`, `useNavigate`, `useRenderer` itself — e.g. `ThemeDialog` reads `useThemeControls()`. Nothing is threaded through `open`; the registry lives at the composition root precisely so `dialog.tsx` and the opening commands stay decoupled from concrete dialogs.
 - A dialog that reads typed input (e.g. `SearchDialog`'s search bar) keeps the live value in a **ref**, not React state: OpenTUI registers a `useKeyboard` handler once, so accumulating into state reads a stale closure and drops keystrokes (same reason the chat prompt lets the `<textarea>` own its text). Bump a reducer to repaint.
 
 ## Hono server (`apps/server/`)
@@ -81,6 +82,14 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
 - Validate data crossing a trust boundary with **Zod schemas**, never an unchecked `as` cast — a cast lies to the type checker, a schema verifies at runtime and narrows the type honestly. `zod` is a dependency of both `apps/server` and `apps/cli`.
 - **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/sessions/`).
 - **Client (untyped inputs):** parse with `schema.safeParse(value)` and fall back gracefully when `!success`. Applies to anything the type system can't vouch for — React Router `location.state` (typed `any`) and other external/untyped payloads (see `apps/cli/src/screens/chat.tsx`).
+
+## Theming (`apps/cli/src/lib/theme.tsx`)
+
+- **Never hardcode a colour** in a component (`fg="red"`, `backgroundColor="#1e1e2e"`, `"cyan"`, `rgba(...)`). Every colour lives in the `Theme` in `theme.tsx`, named by *role* (`danger`, `accent`, `success`, `selectionBackground`, `surface`, `scrim`), not by hue. Read it with `const theme = useTheme()` and paint with the token (`fg={theme.danger}`).
+- `theme.tsx` is the whole system: the `Theme` type, the palette objects (`defaultTheme`, `catppuccinMochaTheme`), the `themes` registry, `ThemeProvider`, `useTheme` (the palette), and `useThemeControls` (the active name + setter). Add a colour by extending `Theme` and every palette; add a theme by writing another object of that shape and registering it in `themes` — no component changes, and it shows up in the `/theme` picker automatically.
+- **Selecting a theme:** the starting theme comes from the `CLI_THEME` env var via `resolveThemeName` (`default` | `mocha`, unset ⇒ default), or `ThemeProvider`'s `initialTheme` prop. At runtime the `/theme` command opens a picker (`ThemeDialog`) that calls `useThemeControls().setTheme(name)` to switch live. Document new names in `apps/cli/.env.example`.
+- `ThemeProvider` wraps the app in `index.tsx` and holds the active name in state (so switching re-renders every consumer). It provides two contexts: the palette (`useTheme`) and the controls (`useThemeControls`). The palette context is seeded with `defaultTheme`, so `useTheme()` is safe even for a component rendered outside the provider — unlike `useThemeControls`, whose setter has no sensible default and throws if used outside.
+- Text *attributes* (`TextAttributes.DIM` / `BOLD`) are styling, not colour — leave them inline.
 
 ## OpenTUI gotchas
 

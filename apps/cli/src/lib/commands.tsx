@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router";
 import { useRenderer } from "@opentui/react";
 import { useDialog, type DialogContextValue } from "../components/dialog";
-import { SessionsDialog } from "../components/sessions-dialog";
 
 // Slash commands for the chat input. Three pieces live here so adding a command
 // is a one-stop edit:
@@ -26,7 +25,9 @@ export interface CommandContext {
   // The OpenTUI renderer that owns the terminal. `/exit` tears it down on the
   // way out so the terminal is restored.
   renderer: ReturnType<typeof useRenderer>;
-  // Open/close modal dialogs. `/sessions` uses this to show the sessions dialog.
+  // Open/close modal dialogs by id. `/sessions` and `/theme` open theirs with
+  // `dialog.open("sessions")` / `dialog.open("theme")` — a command names the
+  // dialog it wants; it never constructs one.
   dialog: DialogContextValue;
 }
 
@@ -53,10 +54,17 @@ const COMMANDS: Command[] = [
     name: "sessions",
     description: "Browse your chat sessions",
     run: (ctx) => {
-      // SessionsDialog loads its own data and has no selection action, so it
-      // needs none of the app API — just open it. (Dialogs that DO need
-      // navigate/renderer take it as a `ctx` prop; see the rule in AGENTS.md.)
-      ctx.dialog.open(<SessionsDialog />);
+      // Name the dialog; the provider renders it. Which component that is, and
+      // any data it loads, is the dialog's own concern (see root-layout's
+      // registry and sessions-dialog).
+      ctx.dialog.open("sessions");
+    },
+  },
+  {
+    name: "theme",
+    description: "Switch the colour theme",
+    run: (ctx) => {
+      ctx.dialog.open("theme");
     },
   },
   {

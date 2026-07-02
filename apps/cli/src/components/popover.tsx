@@ -1,4 +1,5 @@
 import { TextAttributes } from "@opentui/core";
+import { useTheme } from "../lib/theme";
 
 // A small floating list rendered above the prompt — used here for command
 // auto-suggestions, but deliberately generic and reusable: it renders `items`
@@ -31,6 +32,7 @@ export function Popover({
   onHover,
   onSelect,
 }: PopoverProps) {
+  const theme = useTheme();
   if (items.length === 0) return null;
 
   // Pad every title to the widest one (+2 for the marker column) so the
@@ -47,7 +49,7 @@ export function Popover({
             flexDirection="row"
             gap={1}
             paddingX={1}
-            backgroundColor={selected ? "cyan" : undefined}
+            backgroundColor={selected ? theme.selectionBackground : undefined}
             onMouseOver={onHover ? () => onHover(index) : undefined}
             onMouseDown={
               onSelect
@@ -62,14 +64,14 @@ export function Popover({
           >
             <text
               width={labelWidth}
-              fg={selected ? "black" : "cyan"}
+              fg={selected ? theme.selectionForeground : theme.accent}
               attributes={selected ? TextAttributes.BOLD : undefined}
             >
               {(selected ? "› " : "  ") + item.title}
             </text>
             {item.description ? (
               <text
-                fg={selected ? "black" : undefined}
+                fg={selected ? theme.selectionForeground : undefined}
                 attributes={selected ? undefined : TextAttributes.DIM}
               >
                 {item.description}
