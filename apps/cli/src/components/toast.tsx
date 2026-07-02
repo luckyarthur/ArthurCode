@@ -8,8 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { TextAttributes } from "@opentui/core";
+import { useTerminalDimensions } from "@opentui/react";
 import { useTheme, type Theme } from "../lib/theme";
+import { SplitBorder } from "./border";
 
 // A minimal toast system in three composable pieces, mirroring dialog.tsx:
 //   - ToastProvider — state (the live stack) + the imperative API.
@@ -141,11 +142,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 // toasts are non-interactive and never modal, so input flows straight past.
 // Newest on top; renders nothing when the stack is empty.
 export function ToastViewport({ toasts }: { toasts: ToastRecord[] }) {
+  // Cap the width the way opencode does — clamp to 60, leaving a margin — so a
+  // long message wraps instead of running to the edge. The hook must run before
+  // the early return.
+  const { width } = useTerminalDimensions();
   if (toasts.length === 0) return null;
+  const maxWidth = Math.min(60, width - 6);
   return (
     <box
       position="absolute"
-      top={1}
+      top={2}
       right={2}
       zIndex={200}
       flexDirection="column"
@@ -153,44 +159,38 @@ export function ToastViewport({ toasts }: { toasts: ToastRecord[] }) {
       gap={1}
     >
       {[...toasts].reverse().map((toast) => (
-        <Toast key={toast.id} toast={toast} />
+        <Toast key={toast.id} toast={toast} maxWidth={maxWidth} />
       ))}
     </box>
   );
 }
 
-// One notification: a rounded panel tinted by variant (border + leading glyph),
-// on the theme surface. No close button — it leaves on its timer.
-function Toast({ toast }: { toast: ToastRecord }) {
+// One notification, styled after opencode's TUI toast: no boxed frame — just a
+// heavy vertical rule (┃) down both edges, tinted by variant, over a
+// panel-coloured background, with the message word-wrapped in the default text
+// colour. No glyph, no close button; it leaves on its timer.
+function Toast({ toast, maxWidth }: { toast: ToastRecord; maxWidth: number }) {
   const theme = useTheme();
-  const accent = accentFor(theme, toast.variant);
   return (
     <box
-      border
-      borderStyle="rounded"
-      borderColor={accent}
       backgroundColor={theme.surface}
-      flexDirection="row"
-      gap={1}
-      paddingX={2}
-      minWidth={20}
-      maxWidth={50}
+      borderColor={accentFor(theme, toast.variant)}
+      border={SplitBorder.border}
+      customBorderChars={SplitBorder.customBorderChars}
+      justifyContent="center"
+      alignItems="flex-start"
+      paddingLeft={2}
+      paddingRight={2}
+      paddingTop={1}
+      paddingBottom={1}
+      maxWidth={maxWidth}
     >
-      <text fg={accent} attributes={TextAttributes.BOLD}>
-        {GLYPH[toast.variant]}
+      <text wrapMode="word" width="100%">
+        {toast.message}
       </text>
-      <text>{toast.message}</text>
     </box>
   );
 }
-
-// The leading glyph per variant (kept to widely-supported symbols).
-const GLYPH: Record<ToastVariant, string> = {
-  default: "•",
-  success: "✓",
-  error: "✕",
-  info: "ℹ",
-};
 
 // Variant → theme colour, by role. "default"/"info" share the accent; success
 // and error map to their semantic tokens.
