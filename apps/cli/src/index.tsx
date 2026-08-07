@@ -1,3 +1,6 @@
+// Must stay first: populates process.env from the CLI package's own .env before
+// any module below reads configuration at load time (see lib/load-env.ts).
+import "./lib/load-env";
 import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 import { RouterProvider } from "react-router";
