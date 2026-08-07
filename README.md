@@ -1,0 +1,171 @@
+# ArthurCode
+
+A coding agent that runs in your terminal. A TUI client talks to a local HTTP
+server over a typed RPC boundary; the server owns the model providers, the
+database, and billing, while file edits execute on your machine against the
+directory you launched from.
+
+The CLI installs as the `lightcode` command.
+
+## Requirements
+
+| | |
+|---|---|
+| **[Bun](https://bun.sh) 1.3+** | Runtime, package manager, and script runner. There is no build step — Bun executes `.ts`/`.tsx` directly. Never use `node`/`npm`/`npx`. |
+| **PostgreSQL 17** | Conversation storage. A `docker-compose.yml` at the repo root provides one; any local Postgres works if you point `DATABASE_URL` at it. |
+| **API keys** | At least one model provider. Clerk is required for auth, Polar only if you exercise billing. See [Environment](#environment). |
+
+## Packages and apps
+
+Workspaces live under `apps/*` (deployable end-products) and `packages/*`
+(shared libraries).
+
+| Package | What it does |
+|---|---|
+| `@arthurcode/cli` | The terminal client (OpenTUI + React). Owns the chat UI, slash commands, dialogs, theming, and browser OAuth login. Ships the `lightcode` binary. |
+| `@arthurcode/server` | Hono HTTP API: chat streaming, sessions, billing, usage, health. Verifies Clerk tokens and scopes every route to a user. |
+| `@arthurcode/ai` | The agent itself — instructions, tool schemas, and the client-side tool executors — plus the model registry (`/models`) and provider factory (`/provider`). The single source of truth for which models exist. |
+| `@arthurcode/database` | Prisma schema and the shared Postgres client. |
+| `@arthurcode/payments` | Polar wrapper: start a checkout, read a credit balance, spend credits. Server-side only. |
+| `@arthurcode/shared` | Constants shared across apps. |
+
+The CLI depends on the server for **types only** (`import type { AppType }`),
+which is erased at build — no server code ships in the client.
+
+## Environment
+
+Four packages read their own `.env`, each with a committed `.env.example` that
+documents every variable. Copy the ones you need:
+
+```bash
+cp apps/server/.env.example apps/server/.env
+cp apps/cli/.env.example apps/cli/.env
+cp packages/database/.env.example packages/database/.env
+cp packages/payments/.env.example packages/payments/.env
+```
+
+Fill in the values described in those files. All `.env` files are gitignored;
+keys never live in code. In short: the server needs a database URL, a Clerk
+issuer, and a key for each model provider you want selectable; the CLI needs the
+matching Clerk issuer and OAuth client id; payments needs Polar credentials.
+
+## Install
+
+```bash
+bun install
+```
+
+Then generate the Prisma client:
+
+```bash
+bun run db:generate
+```
+
+> This step is required. The `postinstall` hook that would do it automatically
+> fails under Node with `ERR_REQUIRE_ESM`, because `prisma generate` shells out
+> to Node rather than Bun. The script above passes `--bun` and works.
+
+## Database
+
+Start Postgres and apply the schema:
+
+```bash
+docker compose up -d postgres
+```
+```bash
+bun run db:push
+```
+
+`db:push` syncs `packages/database/prisma/schema.prisma` to the database. It is
+destructive when a change can't be applied in place — it will tell you and
+require `--force-reset`, which drops all data. Only do that against a
+development database.
+
+Inspect the data with `bun run db:studio`.
+
+## Running locally
+
+Two processes. In one terminal:
+
+```bash
+bun run dev:server
+```
+
+In another:
+
+```bash
+bun run dev:cli
+```
+
+The server listens on `http://localhost:3000` (override with `PORT`). Both `dev`
+scripts watch and reload; `bun run server` and `bun run cli` run without
+watching.
+
+Type-check every workspace:
+
+```bash
+bun run check
+```
+
+## Installing the CLI globally
+
+To run the agent in any directory, build the binary and link it once:
+
+```bash
+cd apps/cli && bun run build && bun link
+```
+
+`build` emits two files: `dist/index.bundle.js` (the code) and `dist/index.js`
+(a one-line shebang wrapper, marked executable). `package.json`'s `bin` points
+at the wrapper, so `bun link` puts `lightcode` on your `PATH`. Then, with the
+server running:
+
+```bash
+cd ~/your/project && lightcode
+```
+
+The directory you launch from becomes the agent's workspace root — file tools
+are confined to it. The CLI loads its own `apps/cli/.env`, so configuration
+travels with the install rather than depending on your current directory.
+
+Because the linked binary is the built output, **re-run `bun run build` after
+changing CLI source**. For day-to-day work use `bun run dev:cli`, which runs
+straight from source with no build step.
+
+> Two details the build encodes, both learned the hard way. The shebang lives in
+> a wrapper we generate rather than in a bundler banner, so it is guaranteed to
+> be the first byte of the file. And `@opentui/*` is left external: it loads a
+> platform-native sidecar, and bundling it makes that resolve against Bun's
+> global cache, which can hold a different version than the one installed here —
+> the mismatch fails at startup with a missing-symbol error.
+
+### Standalone binary
+
+`bun link` requires this repo to stay checked out. For a copy that runs on its
+own:
+
+```bash
+cd apps/cli && bun run build:standalone
+```
+
+This produces `dist/lightcode` (~69 MB) via `bun build --compile`, which embeds
+the OpenTUI native library rather than resolving it at runtime.
+
+## Using it
+
+Type a message to start a session. Slash commands (press `/` for the list):
+
+| Command | |
+|---|---|
+| `/login`, `/logout` | Browser sign-in via Clerk (PKCE, no client secret stored). |
+| `/model` | Switch models; shows each one's credit cost. |
+| `/sessions` | Browse saved sessions. |
+| `/upgrade`, `/usage` | Buy credits; show remaining balance. |
+| `/theme` | Switch color theme, with live preview. |
+| `/new`, `/exit` | Start a new chat; quit. |
+
+Type `@` to mention a file from the workspace.
+
+Every route that touches user data requires authentication, so run `/login`
+before chatting — an unauthenticated request returns 401, and a request without
+enough credits returns 402 with a prompt to run `/upgrade`.
