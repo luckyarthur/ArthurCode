@@ -5,11 +5,16 @@
   "type": "module",
   "main": "src/index.tsx",
   "bin": {
-    "arthurcode": "src/index.tsx"
+    "lightcode": "bin/lightcode.js"
   },
+  "files": [
+    "bin",
+    "src"
+  ],
   "scripts": {
     "start": "bun run src/index.tsx",
-    "dev": "bun run --watch src/index.tsx"
+    "dev": "bun run --watch src/index.tsx",
+    "build": "bun build --compile --outfile=dist/lightcode src/index.tsx"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.195",
