@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { convertToModelMessages } from 'ai'
 import { prisma } from '@arthurcode/database'
-import { DEFAULT_MODEL_ID } from '@arthurcode/ai/models'
+import { DEFAULT_MODEL_ID, getModelCredits } from '@arthurcode/ai/models'
 import { chatAgent } from '../../agent'
 import { persistChat } from '../../chat-store'
 import { ingestUsage } from '@arthurcode/payments'
@@ -10,18 +10,17 @@ import { requireAuth, type AuthEnv } from '../../auth'
 import { creditsMiddleware } from '../../credits'
 import { sessionParamSchema, sendMessagesSchema } from './schema'
 
-// What one chat turn costs. Charged once per successful generation, regardless
-// of how many tool steps the turn took.
-const CREDITS_PER_MESSAGE = 1
-
-// Debit the turn's credit. Errors are logged and swallowed: by the time this
-// runs the response has already streamed to the user, so a billing hiccup must
-// not surface as a failed turn (same contract as persistChat/recordUsage).
+// Debit what the turn cost — the model's credit price from the registry, the
+// same number the gate above checked. Charged once per successful generation,
+// regardless of how many tool steps it took. Errors are logged and swallowed:
+// by the time this runs the response has already streamed to the user, so a
+// billing hiccup must not surface as a failed turn (same contract as
+// persistChat/recordUsage).
 async function spendMessageCredit(userId: string, modelId: string) {
   try {
     await ingestUsage({
       externalCustomerId: userId,
-      credits: CREDITS_PER_MESSAGE,
+      credits: getModelCredits(modelId),
       metadata: { modelId },
     })
   } catch (err) {
@@ -72,12 +71,20 @@ export const sessions = new Hono<AuthEnv>()
   // `json` validators gives the handler a typed id and a typed UIMessage[].
   .post(
     '/:id/messages',
-    // Costs one credit. Runs after requireAuth (it needs the userId) and before
-    // any work: a caller who can't cover it gets a 402 instead of a model call.
-    // The matching debit is in onFinish below.
-    creditsMiddleware({ requireCredits: CREDITS_PER_MESSAGE }),
     zValidator('param', sessionParamSchema),
     zValidator('json', sendMessagesSchema),
+    // What a turn costs depends on the model, so this gate sits *after* the body
+    // validator and reads the (already validated) model id. Still before any
+    // real work: a caller who can't cover it gets a 402 instead of a model call.
+    // The matching debit is in onFinish below.
+    creditsMiddleware({
+      requireCredits: (body) => {
+        // Post-validation read: the schema has already constrained modelId to a
+        // registry id or undefined, so this narrowing asserts nothing untrusted.
+        const { modelId } = (body ?? {}) as { modelId?: string }
+        return getModelCredits(modelId ?? DEFAULT_MODEL_ID)
+      },
+    }),
     async (c) => {
       const { id: sessionId } = c.req.valid('param')
       const { messages, modelId } = c.req.valid('json')

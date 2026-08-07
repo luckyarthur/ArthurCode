@@ -10,14 +10,17 @@ import { useChatConfig } from "../lib/chat-config";
 export function ModelDialog() {
   const { modelId, setModelId } = useChatConfig();
 
-  const options = models.map((model) => ({
-    id: model.id,
-    label: model.label,
-    description:
-      model.id === modelId
-        ? `${getCodingAgentProviderLabel(model.id)} · current`
-        : getCodingAgentProviderLabel(model.id),
-  }));
+  // "Anthropic · 9 credits" — what the provider is and what a turn costs, so the
+  // price is visible at the moment of choosing rather than after the fact.
+  const options = models.map((model) => {
+    const cost = `${model.credits} credit${model.credits === 1 ? "" : "s"}`;
+    const base = `${getCodingAgentProviderLabel(model.id)} · ${cost}`;
+    return {
+      id: model.id,
+      label: model.label,
+      description: model.id === modelId ? `${base} · current` : base,
+    };
+  });
 
   return (
     <SearchDialog

@@ -18,12 +18,26 @@ import type { AuthEnv } from './auth'
 // Handlers behind this middleware can read the balance via `c.get('credits')`.
 export type CreditsEnv = AuthEnv & { Variables: { credits: CreditBalance } }
 
-export const creditsMiddleware = (opts: { requireCredits: number }) =>
+// `requireCredits` is either a flat amount or a resolver over the request's
+// validated JSON body — the chat route uses the latter, because what a turn
+// costs depends on the model it picked. A resolver must be mounted *after* the
+// body validator, so what it receives has already passed the schema. Passing the
+// body (rather than the Context) keeps this middleware independent of any one
+// route's validator types.
+export const creditsMiddleware = (opts: {
+  requireCredits: number | ((body: unknown) => number)
+}) =>
   createMiddleware<CreditsEnv>(async (c, next) => {
+    const required =
+      typeof opts.requireCredits === 'function'
+        ? opts.requireCredits(
+            (c.req as { valid?: (target: 'json') => unknown }).valid?.('json'),
+          )
+        : opts.requireCredits
     try {
       const credits = await assertHasCredits({
         externalCustomerId: c.get('userId'),
-        credits: opts.requireCredits,
+        credits: required,
       })
       c.set('credits', credits)
     } catch (error) {
