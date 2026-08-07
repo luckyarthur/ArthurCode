@@ -9,10 +9,9 @@
     "dev": "bun run --hot src/index.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^3.0.80",
-    "@ai-sdk/google": "^3.0.80",
     "@arthurcode/ai": "workspace:*",
     "@arthurcode/database": "workspace:*",
+    "@arthurcode/payments": "workspace:*",
     "@hono/zod-validator": "^0.8.0",
     "ai": "^6.0.191",
     "hono": "^4.12.21",

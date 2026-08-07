@@ -3,6 +3,7 @@ import { logger } from 'hono/logger'
 import { sessions } from './routes/sessions'
 import { health } from './routes/health'
 import { usage } from './routes/usage'
+import { billing } from './routes/billing'
 
 // Route table — the single source of truth for registering route groups.
 // Add an endpoint by creating `routes/<name>/` (copy `routes/sessions/` as the
@@ -14,5 +15,6 @@ export const app = new Hono()
   .route('/sessions', sessions)
   .route('/health', health)
   .route('/usage', usage)
+  .route('/api/billing', billing)
 
 export type AppType = typeof app

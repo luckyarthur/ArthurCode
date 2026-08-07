@@ -7,12 +7,16 @@ import { TokenUsage } from "../components/token-usage";
 import { ChatTextArea } from "../components/chat-text-area";
 import { ScreenShell } from "../components/screen-shell";
 import { useRunCommand } from "../lib/commands";
+import { useChatConfig } from "../lib/chat-config";
 import { useTheme } from "../lib/theme";
 
 export function Home() {
   const navigate = useNavigate();
   const runCommand = useRunCommand();
   const theme = useTheme();
+  // Home shows the same model footer as the chat screen, so /model can be used
+  // before the first message and the choice carries into the session.
+  const { modelId } = useChatConfig();
   const [error, setError] = useState<string | null>(null);
 
   // Mint the session on the server first, then route to /sessions/:id carrying
@@ -47,7 +51,11 @@ export function Home() {
       {error && <text fg={theme.danger}>{error}</text>}
       <ServerStatus />
       <TokenUsage />
-      <ChatTextArea onSubmit={startSession} onCommand={runCommand} />
+      <ChatTextArea
+        modelId={modelId}
+        onSubmit={startSession}
+        onCommand={runCommand}
+      />
     </ScreenShell>
   );
 }

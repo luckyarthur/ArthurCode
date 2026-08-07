@@ -3,6 +3,7 @@ import { useLocation, useParams } from "react-router";
 import { TextAttributes } from "@opentui/core";
 import { z } from "zod";
 import { useChatAgent } from "@arthurcode/ai/react";
+import { useChatConfig } from "../lib/chat-config";
 import { client } from "../lib/client";
 import { ScreenShell } from "../components/screen-shell";
 import { ChatMessage } from "../components/chat-message";
@@ -28,6 +29,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   const theme = useTheme();
   const parsed = chatStateSchema.safeParse(useLocation().state);
   const initialInput = parsed.success ? parsed.data.input : "";
+  // `modelId` for display (re-renders the footer when /model switches it);
+  // `getModelId` for the transport, which must not capture a stale value.
+  const { modelId, getModelId } = useChatConfig();
 
   // The chat hook — transport wiring plus the client-side tool loop — lives in
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
@@ -45,6 +49,11 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       const token = await getAccessToken();
       return token ? { Authorization: `Bearer ${token}` } : {};
     },
+    // Which model the turn runs on, merged into every request body. A function,
+    // not an object: the transport is built once per session, so a captured
+    // value would freeze at mount. getModelId() reads a ref, so switching model
+    // mid-session (via /model) takes effect on the very next submit.
+    body: () => ({ modelId: getModelId() }),
   });
 
   const runCommand = useRunCommand();
@@ -73,6 +82,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       <ChatTextArea
         placeholder="Reply…"
         disabled={isBusy}
+        modelId={modelId}
         onSubmit={(text) => sendMessage({ text })}
         onCommand={runCommand}
       />

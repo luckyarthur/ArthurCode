@@ -3,6 +3,8 @@ import { Outlet } from "react-router";
 import { DialogProvider, type DialogId } from "../components/dialog";
 import { SessionsDialog } from "../components/sessions-dialog";
 import { ThemeDialog } from "../components/theme-dialog";
+import { ModelDialog } from "../components/model-dialog";
+import { ChatConfigProvider } from "../lib/chat-config";
 
 // The dialog registry: each DialogId maps to the element rendered when that
 // dialog is open. This is the one place that knows both the id and the concrete
@@ -12,14 +14,19 @@ import { ThemeDialog } from "../components/theme-dialog";
 const DIALOGS: Record<DialogId, ReactNode> = {
   sessions: <SessionsDialog />,
   theme: <ThemeDialog />,
+  model: <ModelDialog />,
 };
 
+// ChatConfigProvider wraps DialogProvider so the dialogs it renders (ModelDialog)
+// can read and write chat settings through useChatConfig, same as the screens.
 export function RootLayout() {
   return (
-    <DialogProvider dialogs={DIALOGS}>
-      <box flexDirection="column" flexGrow={1}>
-        <Outlet />
-      </box>
-    </DialogProvider>
+    <ChatConfigProvider>
+      <DialogProvider dialogs={DIALOGS}>
+        <box flexDirection="column" flexGrow={1}>
+          <Outlet />
+        </box>
+      </DialogProvider>
+    </ChatConfigProvider>
   );
 }

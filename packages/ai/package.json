@@ -7,11 +7,15 @@
   "exports": {
     ".": "./src/agent.ts",
     "./models": "./src/models.ts",
+    "./provider": "./src/provider.ts",
     "./react": "./src/react.ts",
     "./tools": "./src/tools/index.ts",
     "./tools/runtime": "./src/tools/runtime.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.80",
+    "@ai-sdk/google": "^3.0.80",
+    "@ai-sdk/openai": "^3.0.0",
     "ai": "^6.0.191",
     "zod": "^4.4.3"
   },

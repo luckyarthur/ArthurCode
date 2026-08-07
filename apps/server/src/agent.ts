@@ -1,29 +1,31 @@
 import { createChatAgent } from '@arthurcode/ai'
-import { chatProvider } from './models'
+import { getModel } from '@arthurcode/ai/models'
 import { recordUsage } from './usage-log'
 
-// Server-side wiring for the chat agent. The agent itself — instructions, tool
-// set, step bound — lives in @arthurcode/ai; here we inject the two things that
-// are the server's to own: the runtime-selected provider (models.ts, which holds
-// the API keys) and the usage sink (recordUsage, which writes to Postgres). This
-// keeps provider SDKs and Prisma out of the shared AI package.
+// Server-side wiring for the chat agent. Everything about *the agent* —
+// instructions, tool set, step bound, and which model a modelId maps to — lives
+// in @arthurcode/ai. The server injects only what's its to own: the usage sink
+// (recordUsage, which writes the local audit), keeping Prisma and the audit out
+// of the shared package.
 //
-// Mirrors chatProvider(): a factory rather than a module-level singleton so the
-// provider stays swappable at runtime via LLM_PROVIDER without a restart.
-export function chatAgent(userId: string) {
-  const { model, providerOptions } = chatProvider()
+// `modelId` is an argument rather than a constant, so which model a turn runs on
+// is the caller's choice — the route passes whatever the CLI sent (validated
+// against the registry), falling back to the default. A factory, not a
+// module-level singleton, so that choice can differ per turn without a restart.
+export function chatAgent(userId: string, modelId: string) {
+  // The registry is the source of truth for a model's provider, so the audit
+  // records the same provider the agent will actually call.
+  const info = getModel(modelId)
   return createChatAgent({
-    model,
-    providerOptions,
+    modelId,
     // Fire-and-forget local token audit; recordUsage swallows its own errors, so
-    // a failed write never affects the streamed response. The provider/model ids
-    // come from the model we just selected, and userId scopes the audit to the
-    // caller so GET /usage totals are per-user.
+    // a failed write never affects the streamed response. userId scopes the audit
+    // to the caller so GET /usage totals are per-user.
     onUsage: (usage) => {
       recordUsage({
         userId,
-        provider: model.provider,
-        model: model.modelId,
+        provider: info?.provider ?? 'unknown',
+        model: modelId,
         usage,
       })
     },

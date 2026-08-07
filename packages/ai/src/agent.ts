@@ -5,6 +5,7 @@ import {
   type ToolLoopAgentSettings,
 } from "ai";
 import { agentTools } from "./tools/index";
+import { resolveModel } from "./provider";
 
 // Instructions that turn the chat into a basic coding agent. The file tools are
 // declared schema-only (see ./tools) and execute on the CLI, against the
@@ -23,28 +24,31 @@ const INSTRUCTIONS = [
 ].join("\n");
 
 // Build the chat agent for a turn. The package owns the instructions, tool set,
-// and step bound; the host injects the runtime-selected model + provider options
-// and a usage sink. Keeping `model`/`onUsage` injected means this package needs
-// no provider SDKs and no database — the server's models.ts and recordUsage stay
-// where the API keys and Prisma live.
+// step bound, and — via ./provider — which model a `modelId` maps to; the host
+// injects only the model id and a usage sink, so it never touches provider SDKs
+// (recordUsage and Prisma stay on the server).
+//
+// Taking `modelId` rather than a built model is what lets a user-chosen model
+// travel as a single string from the CLI's picker, through the request body, to
+// here. An unknown id throws from resolveModel.
 //
 // Because the file tools have no `execute`, each call still streams to the CLI as
 // a `tool-<name>` part for client-side execution; the loop continues across
 // requests as the CLI resends the tool output.
-export function createChatAgent(
-  opts: Pick<ToolLoopAgentSettings, "model" | "providerOptions"> & {
-    onUsage?: (usage: LanguageModelUsage) => void;
-  },
-) {
+export function createChatAgent(opts: {
+  modelId: string;
+  onUsage?: (usage: LanguageModelUsage) => void;
+}) {
+  const { model, providerOptions } = resolveModel(opts.modelId);
   return new ToolLoopAgent({
-    model: opts.model,
+    model,
     instructions: INSTRUCTIONS,
     tools: agentTools,
     // A coding turn chains many steps (read, edit, read again, …); bound it
     // generously above the default of 20 so a turn can do real work but still
     // terminates.
     stopWhen: stepCountIs(25),
-    providerOptions: opts.providerOptions,
+    providerOptions: providerOptions as ToolLoopAgentSettings["providerOptions"],
     // totalUsage aggregates every step, so multi-step tool turns are counted in
     // full. The injected sink decides what to do with it (the server records it).
     onFinish: ({ totalUsage }) => opts.onUsage?.(totalUsage),

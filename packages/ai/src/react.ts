@@ -16,6 +16,7 @@ export function useChatAgent({
   api,
   id,
   headers,
+  body,
 }: {
   api: string;
   id: string;
@@ -24,10 +25,15 @@ export function useChatAgent({
   // authenticated. Kept as an injected callback so this package never imports an
   // app's auth/config (same reason `api` is injected, not derived from a client).
   headers?: () => Promise<Record<string, string>> | Record<string, string>;
+  // Extra fields merged into every request body (the transport sends `messages`
+  // itself). The CLI passes the chosen `modelId` here. Injected rather than read
+  // from the registry inside this package, so the host stays in charge of which
+  // model a turn runs on.
+  body?: object;
 }) {
   const chat = useChat({
     id,
-    transport: new DefaultChatTransport({ api, headers }),
+    transport: new DefaultChatTransport({ api, headers, body }),
     // The server declares the file tools but never runs them; each tool call is
     // executed here, on the user's machine, against the launch directory. The
     // guardrail inside executeTool confines every path to that directory, so a

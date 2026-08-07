@@ -87,6 +87,13 @@ const COMMANDS: Command[] = [
     },
   },
   {
+    name: "model",
+    description: "Switch the model",
+    run: (ctx) => {
+      ctx.dialog.open("model");
+    },
+  },
+  {
     name: "login",
     description: "Sign in with your browser",
     run: ({ toast }) => {

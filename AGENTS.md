@@ -63,12 +63,18 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
 - Examples to copy: `routes/sessions/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
-## LLM providers (`apps/server/src/models.ts`)
+## LLM models & providers (`packages/ai`)
 
-- `models.ts` is the single source of truth for which LLM the chat route (`POST /sessions/:id/messages`) talks to. It holds a `providers` registry (one entry per provider we have a key for) and `chatProvider()`, which picks one at runtime from the `LLM_PROVIDER` env var (defaults to `google`). Routes call `chatProvider()` and stay provider-agnostic — never instantiate `anthropic(...)`/`google(...)` inside a route.
-- Each registry entry is `{ model, providerOptions }`. `providerOptions` is per-provider request config (e.g. extended thinking) passed straight through to `streamText`; type each block with the provider's own options type via `satisfies` (`GoogleLanguageModelOptions`, `AnthropicLanguageModelOptions`) so a typo is a compile error.
-- **API keys never live in code or git.** Each `@ai-sdk/<provider>` SDK reads its key from a conventional env var (`GOOGLE_GENERATIVE_AI_API_KEY`, `ANTHROPIC_API_KEY`). Put the real key in `apps/server/.env` (gitignored); document every var in the committed `apps/server/.env.example`. On a fresh clone: `cp apps/server/.env.example apps/server/.env` and fill in the key for your chosen provider.
-- Add a provider: `bun add @ai-sdk/<provider>` (in `apps/server`), add an entry to the `providers` registry, and document its key var in `.env.example`. No route changes needed.
+- **`packages/ai` is the single source of truth for which models exist.** Nothing outside it names a model or a provider SDK.
+- **Split across two modules, deliberately** — the CLI imports the registry (for the `/model` picker and the footer label) and must not drag provider SDKs into the TUI:
+  - `src/models.ts` — **metadata only, SDK-free, safe to import anywhere**: the flat `models` array (`{ id, provider, label }`), `ModelId`, `DEFAULT_MODEL_ID`, `getModel()`, `getCodingAgentProviderLabel()`.
+  - `src/provider.ts` (`@arthurcode/ai/provider`) — **the factory**, and the only place `@ai-sdk/*` is imported: a `providers` map keyed by `ModelProvider` plus `resolveModel(modelId)` → `{ model, providerOptions }`. Server-side only.
+- **Which model runs is an argument, not a constant.** `createChatAgent({ modelId })` calls `resolveModel` itself, so a user-chosen model travels as a single string: CLI picker → request body → `chatAgent(userId, modelId)` → agent. Nothing instantiates `anthropic(...)`/`openai(...)` outside `provider.ts`.
+- Unknown ids are rejected **at request validation** (`codingAgentModelIdSchema`, a union built from the registry) with a 400; `resolveModel` throwing is the backstop.
+- Each `providers` entry is `{ model: (id) => LanguageModel, providerOptions }`. `providerOptions` is per-provider request config (extended thinking / reasoning) passed through to the agent; type each block with the provider's own options type via `satisfies` (`AnthropicLanguageModelOptions`, `GoogleLanguageModelOptions`, `OpenAILanguageModelResponsesOptions`) so a typo is a compile error.
+- **Pin `@ai-sdk/<provider>` to the 3.x line.** 4.x emits `LanguageModelV4`, which `ai@6`'s `LanguageModel` type doesn't accept — `bun add @ai-sdk/foo` grabs 4.x and fails to compile.
+- **API keys never live in code or git.** Each SDK reads its own env var (`ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`). Put real keys in `apps/server/.env` (gitignored); document every var in the committed `.env.example`. A turn fails only if *its* model's provider has no key, so set one per provider you want selectable.
+- Add a provider: `bun add @ai-sdk/<provider>@^3` (in `packages/ai`), add an entry to the `providers` map in `provider.ts`, extend `ModelProvider` + `PROVIDER_LABELS` + list its models in `models.ts`, and document its key var in `.env.example`. No server or CLI changes needed.
 
 ## RPC between apps
 

@@ -5,6 +5,7 @@ import { Popover } from "./popover";
 import { useCommandPopover } from "../lib/use-command-popover";
 import { useFileMentionPopover } from "../lib/use-file-mention-popover";
 import { useLayer, useLayers } from "../lib/layers";
+import { getModel, getCodingAgentProviderLabel } from "@arthurcode/ai/models";
 import type { Command } from "../lib/commands";
 
 const LAYER_ID = "chatTextArea";
@@ -14,6 +15,10 @@ interface ChatTextAreaProps {
   // Invoked when a command is chosen (typed exactly, or picked from the popover).
   // The text area only routes; the parent (via useRunCommand) actually runs it.
   onCommand?: (command: Command) => void;
+  // The model a turn will run on, shown in the footer. Passed in (read from
+  // useChatConfig by the screen) rather than read here, keeping this component a
+  // presentational input.
+  modelId?: string;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -21,6 +26,7 @@ interface ChatTextAreaProps {
 export function ChatTextArea({
   onSubmit,
   onCommand,
+  modelId,
   placeholder = "Ask anything…",
   disabled,
 }: ChatTextAreaProps) {
@@ -39,6 +45,19 @@ export function ChatTextArea({
     popover.onContentChange();
     fileMention.onContentChange();
   };
+
+  // "Claude Haiku 4.5 · Anthropic" — both halves come from the shared registry,
+  // so no provider or model name is spelled out here. An unregistered id renders
+  // nothing rather than a broken label.
+  const model = modelId ? getModel(modelId) : undefined;
+  const providerLabel = modelId
+    ? getCodingAgentProviderLabel(modelId)
+    : undefined;
+  const modelLabel = model
+    ? providerLabel
+      ? `${model.label} · ${providerLabel}`
+      : model.label
+    : undefined;
 
   // Only the topmost layer owns the keyboard and shows its focus ring; when a
   // dialog opens it goes on top and this reads false, hiding the cursor/ring.
@@ -113,13 +132,16 @@ export function ChatTextArea({
           />
         </box>
       </Border>
-      <text attributes={TextAttributes.DIM}>
-        {popover.open
-          ? "↑↓ to choose · enter to run · esc to dismiss"
-          : fileMention.open
-            ? "↑↓ to choose · enter to insert · esc to dismiss"
-            : "enter to submit · shift+enter for newline · ctrl+c to exit"}
-      </text>
+      <box flexDirection="row" justifyContent="space-between" gap={2}>
+        <text attributes={TextAttributes.DIM}>
+          {popover.open
+            ? "↑↓ to choose · enter to run · esc to dismiss"
+            : fileMention.open
+              ? "↑↓ to choose · enter to insert · esc to dismiss"
+              : "enter to submit · shift+enter for newline · ctrl+c to exit"}
+        </text>
+        {modelLabel && <text attributes={TextAttributes.DIM}>{modelLabel}</text>}
+      </box>
     </box>
   );
 }
