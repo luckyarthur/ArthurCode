@@ -4,6 +4,8 @@ import { TextAttributes } from "@opentui/core";
 import { z } from "zod";
 import { useChatAgent } from "@arthurcode/ai/react";
 import { useChatConfig } from "../lib/chat-config";
+import { isOutOfCreditsError } from "../lib/billing";
+import { useToast } from "../components/toast";
 import { client } from "../lib/client";
 import { ScreenShell } from "../components/screen-shell";
 import { ChatMessage } from "../components/chat-message";
@@ -32,6 +34,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // `modelId` for display (re-renders the footer when /model switches it);
   // `getModelId` for the transport, which must not capture a stale value.
   const { modelId, getModelId } = useChatConfig();
+  const toast = useToast();
 
   // The chat hook — transport wiring plus the client-side tool loop — lives in
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
@@ -54,6 +57,15 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     // value would freeze at mount. getModelId() reads a ref, so switching model
     // mid-session (via /model) takes effect on the very next submit.
     body: () => ({ modelId: getModelId() }),
+    // A credit-gated turn fails with 402 and a JSON body the transport surfaces
+    // as the error message. Translate that into an actionable toast instead of
+    // letting a raw payload reach the transcript; anything else falls through to
+    // the inline error line below.
+    onError: (err) => {
+      if (isOutOfCreditsError(err)) {
+        toast.error("Out of credits — run /upgrade");
+      }
+    },
   });
 
   const runCommand = useRunCommand();
@@ -76,7 +88,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         {status === "submitted" && (
           <text attributes={TextAttributes.DIM}>…</text>
         )}
-        {error && <text fg={theme.danger}>error: {error.message}</text>}
+        {error && !isOutOfCreditsError(error) && (
+          <text fg={theme.danger}>error: {error.message}</text>
+        )}
       </scrollbox>
       <TokenUsage />
       <ChatTextArea

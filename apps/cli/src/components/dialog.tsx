@@ -27,7 +27,7 @@ import { useTheme } from "../lib/theme";
 // The set of dialogs the app can open. Adding one is a two-line change: extend
 // this union, then add its entry to the registry in root-layout (TypeScript
 // forces the second half — the registry is a Record over this union).
-export type DialogId = "sessions" | "theme" | "model";
+export type DialogId = "sessions" | "theme" | "model" | "usage";
 
 export interface DialogContextValue {
   // The open dialog's id, or null when none is open. Reactive.

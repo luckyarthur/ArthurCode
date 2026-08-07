@@ -139,7 +139,9 @@ function persist(tokens: Tokens, prior?: Credentials): SignedInUser {
 }
 
 // Open the given URL in the user's default browser (best-effort, detached).
-function openBrowser(url: string): void {
+// Exported because the billing flow opens a checkout page the same way — one
+// helper rather than a second implementation (or an extra dependency).
+export function openBrowser(url: string): void {
   const { command, args } =
     process.platform === "darwin"
       ? { command: "open", args: [url] }

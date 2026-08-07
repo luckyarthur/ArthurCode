@@ -17,6 +17,7 @@ export function useChatAgent({
   id,
   headers,
   body,
+  onError,
 }: {
   api: string;
   id: string;
@@ -30,10 +31,15 @@ export function useChatAgent({
   // from the registry inside this package, so the host stays in charge of which
   // model a turn runs on.
   body?: object;
+  // Called when a turn fails. The host decides how to present it — the CLI
+  // translates a 402 into a "run /upgrade" toast rather than showing the raw
+  // response body.
+  onError?: (error: Error) => void;
 }) {
   const chat = useChat({
     id,
     transport: new DefaultChatTransport({ api, headers, body }),
+    onError,
     // The server declares the file tools but never runs them; each tool call is
     // executed here, on the user's machine, against the launch directory. The
     // guardrail inside executeTool confines every path to that directory, so a

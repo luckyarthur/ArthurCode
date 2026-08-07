@@ -3,6 +3,7 @@ import { useRenderer } from "@opentui/react";
 import { useDialog, type DialogContextValue } from "../components/dialog";
 import { useToast, type ToastApi } from "../components/toast";
 import { login, logout, type SignedInUser } from "./auth";
+import { startUpgrade } from "./billing";
 
 // Slash commands for the chat input. Three pieces live here so adding a command
 // is a one-stop edit:
@@ -91,6 +92,22 @@ const COMMANDS: Command[] = [
     description: "Switch the model",
     run: (ctx) => {
       ctx.dialog.open("model");
+    },
+  },
+  {
+    name: "upgrade",
+    description: "Buy credits",
+    run: ({ toast }) => {
+      // Async browser flow; startUpgrade owns the toasts. Called as a statement
+      // per the repo's no-fire-and-forget rule.
+      startUpgrade(toast);
+    },
+  },
+  {
+    name: "usage",
+    description: "Show credits remaining",
+    run: (ctx) => {
+      ctx.dialog.open("usage");
     },
   },
   {

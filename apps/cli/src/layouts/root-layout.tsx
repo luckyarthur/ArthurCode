@@ -4,6 +4,7 @@ import { DialogProvider, type DialogId } from "../components/dialog";
 import { SessionsDialog } from "../components/sessions-dialog";
 import { ThemeDialog } from "../components/theme-dialog";
 import { ModelDialog } from "../components/model-dialog";
+import { UsageDialog } from "../components/usage-dialog";
 import { ChatConfigProvider } from "../lib/chat-config";
 
 // The dialog registry: each DialogId maps to the element rendered when that
@@ -15,6 +16,7 @@ const DIALOGS: Record<DialogId, ReactNode> = {
   sessions: <SessionsDialog />,
   theme: <ThemeDialog />,
   model: <ModelDialog />,
+  usage: <UsageDialog />,
 };
 
 // ChatConfigProvider wraps DialogProvider so the dialogs it renders (ModelDialog)
