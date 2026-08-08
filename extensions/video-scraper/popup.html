@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Video Scraper</title>
+  </head>
+  <body>
+    <header>
+      <h1>Video Scraper</h1>
+      <div class="actions">
+        <button id="rescan" title="Scan the page again">Rescan</button>
+        <button id="clear" title="Forget everything found for this tab">Clear</button>
+      </div>
+    </header>
+
+    <p id="summary" class="summary"></p>
+
+    <ul id="list"></ul>
+
+    <div id="empty" class="empty" hidden>
+      <p><strong>Nothing found yet.</strong></p>
+      <p>
+        Streaming players only reveal their sources once playback starts. Hit play, give it a
+        second, then press <em>Rescan</em>.
+      </p>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>
