@@ -8,3 +8,9 @@ packages/database/generated/
 
 # CLI release tarballs (built by scripts/package-cli-release.sh)
 release/
+
+# iOS app: the Xcode project is generated from project.yml by XcodeGen
+apps/ios/Sing.xcodeproj/
+apps/ios/Sing/Info.plist
+apps/ios/build/
+__pycache__/

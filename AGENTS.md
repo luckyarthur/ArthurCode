@@ -63,6 +63,14 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
 - Examples to copy: `routes/sessions/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
+## iOS app (`apps/ios`)
+
+- **Sing** — a standalone SwiftUI karaoke app (iOS 17+). No backend, no network: songs ship in the bundle, takes are saved on-device. It shares nothing with the TS workspaces, so it is invisible to `bun install` and `bun run check`.
+- **The Xcode project is generated**, not committed: `project.yml` is the source of truth, `cd apps/ios && xcodegen generate` produces `Sing.xcodeproj` (gitignored, like `apps/ios/build/`). Add a target setting or an Info.plist key in `project.yml`; new source files are picked up automatically by the synchronised `Sing` folder.
+- **Swift files are kebab-case** (repo convention) with PascalCase types inside. Sources split `models/`, `audio/`, `views/`; `sing-app.swift` is entry-only.
+- **Songs are generated assets.** `scripts/karaoke_assets.py` renders the backing tracks *and* emits `songs.json` with word-level lyric timings from the same score, so audio and highlighted lyrics can't drift. Add a song by extending `SONGS` in that script and re-running it — the app needs no change. `scripts/app_icon.py` redraws the icon. Never add commercial recordings to `Resources/`.
+- Details — audio session categories, the `deviceCurrentTime` trick that keeps a recorded vocal in sync with the backing track, and the takes store layout — are in `apps/ios/README.md`.
+
 ## LLM models & providers (`packages/ai`)
 
 - **`packages/ai` is the single source of truth for which models exist.** Nothing outside it names a model or a provider SDK.

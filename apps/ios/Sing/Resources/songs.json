@@ -1,0 +1,1264 @@
+{
+  "songs": [
+    {
+      "id": "light-on",
+      "title": "Light On",
+      "artist": "ArthurCode Originals",
+      "mood": "Slow ballad · 72 BPM · key of C",
+      "bpm": 72,
+      "duration": 97.33,
+      "audio": "light-on.mp3",
+      "lines": [
+        {
+          "text": "I left the light on for you",
+          "start": 13.333,
+          "end": 20.0,
+          "words": [
+            {
+              "text": "I",
+              "start": 13.333,
+              "end": 14.167
+            },
+            {
+              "text": "left",
+              "start": 14.167,
+              "end": 15.0
+            },
+            {
+              "text": "the",
+              "start": 15.0,
+              "end": 16.25
+            },
+            {
+              "text": "light",
+              "start": 16.25,
+              "end": 16.667
+            },
+            {
+              "text": "on",
+              "start": 16.667,
+              "end": 17.5
+            },
+            {
+              "text": "for",
+              "start": 17.5,
+              "end": 18.333
+            },
+            {
+              "text": "you",
+              "start": 18.333,
+              "end": 20.0
+            }
+          ]
+        },
+        {
+          "text": "but every room feels so wide",
+          "start": 20.0,
+          "end": 26.667,
+          "words": [
+            {
+              "text": "but",
+              "start": 20.0,
+              "end": 20.833
+            },
+            {
+              "text": "every",
+              "start": 20.833,
+              "end": 22.917
+            },
+            {
+              "text": "room",
+              "start": 22.917,
+              "end": 23.333
+            },
+            {
+              "text": "feels",
+              "start": 23.333,
+              "end": 24.167
+            },
+            {
+              "text": "so",
+              "start": 24.167,
+              "end": 25.0
+            },
+            {
+              "text": "wide",
+              "start": 25.0,
+              "end": 26.667
+            }
+          ]
+        },
+        {
+          "text": "your coffee cup still untouched",
+          "start": 26.667,
+          "end": 33.333,
+          "words": [
+            {
+              "text": "your",
+              "start": 26.667,
+              "end": 27.5
+            },
+            {
+              "text": "coffee",
+              "start": 27.5,
+              "end": 29.583
+            },
+            {
+              "text": "cup",
+              "start": 29.583,
+              "end": 30.0
+            },
+            {
+              "text": "still",
+              "start": 30.0,
+              "end": 30.833
+            },
+            {
+              "text": "untouched",
+              "start": 30.833,
+              "end": 33.333
+            }
+          ]
+        },
+        {
+          "text": "the silence calls out your name",
+          "start": 33.333,
+          "end": 40.0,
+          "words": [
+            {
+              "text": "the",
+              "start": 33.333,
+              "end": 34.167
+            },
+            {
+              "text": "silence",
+              "start": 34.167,
+              "end": 35.833
+            },
+            {
+              "text": "calls",
+              "start": 35.833,
+              "end": 36.667
+            },
+            {
+              "text": "out",
+              "start": 36.667,
+              "end": 37.5
+            },
+            {
+              "text": "your",
+              "start": 37.5,
+              "end": 38.333
+            },
+            {
+              "text": "name",
+              "start": 38.333,
+              "end": 40.0
+            }
+          ]
+        },
+        {
+          "text": "I count the days you've been gone",
+          "start": 40.0,
+          "end": 46.667,
+          "words": [
+            {
+              "text": "I",
+              "start": 40.0,
+              "end": 40.833
+            },
+            {
+              "text": "count",
+              "start": 40.833,
+              "end": 41.667
+            },
+            {
+              "text": "the",
+              "start": 41.667,
+              "end": 42.5
+            },
+            {
+              "text": "days",
+              "start": 42.5,
+              "end": 43.333
+            },
+            {
+              "text": "you've",
+              "start": 43.333,
+              "end": 44.167
+            },
+            {
+              "text": "been",
+              "start": 44.167,
+              "end": 45.0
+            },
+            {
+              "text": "gone",
+              "start": 45.0,
+              "end": 46.667
+            }
+          ]
+        },
+        {
+          "text": "and pray the night brings you home",
+          "start": 46.667,
+          "end": 53.333,
+          "words": [
+            {
+              "text": "and",
+              "start": 46.667,
+              "end": 47.5
+            },
+            {
+              "text": "pray",
+              "start": 47.5,
+              "end": 48.333
+            },
+            {
+              "text": "the",
+              "start": 48.333,
+              "end": 49.167
+            },
+            {
+              "text": "night",
+              "start": 49.167,
+              "end": 50.0
+            },
+            {
+              "text": "brings",
+              "start": 50.0,
+              "end": 51.25
+            },
+            {
+              "text": "you",
+              "start": 51.25,
+              "end": 51.667
+            },
+            {
+              "text": "home",
+              "start": 51.667,
+              "end": 53.333
+            }
+          ]
+        },
+        {
+          "text": "I'm missing you everywhere",
+          "start": 53.333,
+          "end": 60.0,
+          "words": [
+            {
+              "text": "I'm",
+              "start": 53.333,
+              "end": 54.167
+            },
+            {
+              "text": "missing",
+              "start": 54.167,
+              "end": 56.25
+            },
+            {
+              "text": "you",
+              "start": 56.25,
+              "end": 56.667
+            },
+            {
+              "text": "everywhere",
+              "start": 56.667,
+              "end": 60.0
+            }
+          ]
+        },
+        {
+          "text": "in every song that we knew",
+          "start": 60.0,
+          "end": 66.667,
+          "words": [
+            {
+              "text": "in",
+              "start": 60.0,
+              "end": 60.833
+            },
+            {
+              "text": "every",
+              "start": 60.833,
+              "end": 62.917
+            },
+            {
+              "text": "song",
+              "start": 62.917,
+              "end": 63.333
+            },
+            {
+              "text": "that",
+              "start": 63.333,
+              "end": 64.167
+            },
+            {
+              "text": "we",
+              "start": 64.167,
+              "end": 65.0
+            },
+            {
+              "text": "knew",
+              "start": 65.0,
+              "end": 66.667
+            }
+          ]
+        },
+        {
+          "text": "I'd give the world for one more",
+          "start": 66.667,
+          "end": 73.333,
+          "words": [
+            {
+              "text": "I'd",
+              "start": 66.667,
+              "end": 67.5
+            },
+            {
+              "text": "give",
+              "start": 67.5,
+              "end": 68.333
+            },
+            {
+              "text": "the",
+              "start": 68.333,
+              "end": 69.583
+            },
+            {
+              "text": "world",
+              "start": 69.583,
+              "end": 70.0
+            },
+            {
+              "text": "for",
+              "start": 70.0,
+              "end": 70.833
+            },
+            {
+              "text": "one",
+              "start": 70.833,
+              "end": 71.667
+            },
+            {
+              "text": "more",
+              "start": 71.667,
+              "end": 73.333
+            }
+          ]
+        },
+        {
+          "text": "day to hold you so close",
+          "start": 73.333,
+          "end": 80.0,
+          "words": [
+            {
+              "text": "day",
+              "start": 73.333,
+              "end": 75.0
+            },
+            {
+              "text": "to",
+              "start": 75.0,
+              "end": 76.25
+            },
+            {
+              "text": "hold",
+              "start": 76.25,
+              "end": 76.667
+            },
+            {
+              "text": "you",
+              "start": 76.667,
+              "end": 77.5
+            },
+            {
+              "text": "so",
+              "start": 77.5,
+              "end": 78.333
+            },
+            {
+              "text": "close",
+              "start": 78.333,
+              "end": 80.0
+            }
+          ]
+        },
+        {
+          "text": "come home to me",
+          "start": 80.0,
+          "end": 86.667,
+          "words": [
+            {
+              "text": "come",
+              "start": 80.0,
+              "end": 81.667
+            },
+            {
+              "text": "home",
+              "start": 81.667,
+              "end": 83.333
+            },
+            {
+              "text": "to",
+              "start": 83.333,
+              "end": 85.0
+            },
+            {
+              "text": "me",
+              "start": 85.0,
+              "end": 86.667
+            }
+          ]
+        },
+        {
+          "text": "I'll wait here for you",
+          "start": 86.667,
+          "end": 93.333,
+          "words": [
+            {
+              "text": "I'll",
+              "start": 86.667,
+              "end": 88.333
+            },
+            {
+              "text": "wait",
+              "start": 88.333,
+              "end": 90.833
+            },
+            {
+              "text": "here",
+              "start": 90.833,
+              "end": 91.667
+            },
+            {
+              "text": "for",
+              "start": 91.667,
+              "end": 92.5
+            },
+            {
+              "text": "you",
+              "start": 92.5,
+              "end": 93.333
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "city-lights",
+      "title": "City Lights",
+      "artist": "ArthurCode Originals",
+      "mood": "Upbeat pop · 108 BPM · key of C",
+      "bpm": 108,
+      "duration": 92.89,
+      "audio": "city-lights.mp3",
+      "lines": [
+        {
+          "text": "We take the last train out",
+          "start": 8.889,
+          "end": 13.333,
+          "words": [
+            {
+              "text": "We",
+              "start": 8.889,
+              "end": 9.444
+            },
+            {
+              "text": "take",
+              "start": 9.444,
+              "end": 10.0
+            },
+            {
+              "text": "the",
+              "start": 10.0,
+              "end": 10.278
+            },
+            {
+              "text": "last",
+              "start": 10.278,
+              "end": 11.111
+            },
+            {
+              "text": "train",
+              "start": 11.111,
+              "end": 11.667
+            },
+            {
+              "text": "out",
+              "start": 11.667,
+              "end": 13.333
+            }
+          ]
+        },
+        {
+          "text": "the platform almost empty",
+          "start": 13.333,
+          "end": 17.778,
+          "words": [
+            {
+              "text": "the",
+              "start": 13.333,
+              "end": 13.889
+            },
+            {
+              "text": "platform",
+              "start": 13.889,
+              "end": 15.0
+            },
+            {
+              "text": "almost",
+              "start": 15.0,
+              "end": 16.111
+            },
+            {
+              "text": "empty",
+              "start": 16.111,
+              "end": 17.778
+            }
+          ]
+        },
+        {
+          "text": "you laugh at something small",
+          "start": 17.778,
+          "end": 22.222,
+          "words": [
+            {
+              "text": "you",
+              "start": 17.778,
+              "end": 18.333
+            },
+            {
+              "text": "laugh",
+              "start": 18.333,
+              "end": 18.889
+            },
+            {
+              "text": "at",
+              "start": 18.889,
+              "end": 19.167
+            },
+            {
+              "text": "something",
+              "start": 19.167,
+              "end": 20.556
+            },
+            {
+              "text": "small",
+              "start": 20.556,
+              "end": 22.222
+            }
+          ]
+        },
+        {
+          "text": "and suddenly the night is ours",
+          "start": 22.222,
+          "end": 26.667,
+          "words": [
+            {
+              "text": "and",
+              "start": 22.222,
+              "end": 22.778
+            },
+            {
+              "text": "suddenly",
+              "start": 22.778,
+              "end": 24.444
+            },
+            {
+              "text": "the",
+              "start": 24.444,
+              "end": 25.0
+            },
+            {
+              "text": "night",
+              "start": 25.0,
+              "end": 25.556
+            },
+            {
+              "text": "is",
+              "start": 25.556,
+              "end": 26.111
+            },
+            {
+              "text": "ours",
+              "start": 26.111,
+              "end": 26.667
+            }
+          ]
+        },
+        {
+          "text": "So turn the city lights",
+          "start": 26.667,
+          "end": 31.111,
+          "words": [
+            {
+              "text": "So",
+              "start": 26.667,
+              "end": 27.222
+            },
+            {
+              "text": "turn",
+              "start": 27.222,
+              "end": 27.778
+            },
+            {
+              "text": "the",
+              "start": 27.778,
+              "end": 28.333
+            },
+            {
+              "text": "city",
+              "start": 28.333,
+              "end": 29.444
+            },
+            {
+              "text": "lights",
+              "start": 29.444,
+              "end": 31.111
+            }
+          ]
+        },
+        {
+          "text": "up till the morning finds us",
+          "start": 31.111,
+          "end": 35.556,
+          "words": [
+            {
+              "text": "up",
+              "start": 31.111,
+              "end": 31.667
+            },
+            {
+              "text": "till",
+              "start": 31.667,
+              "end": 32.222
+            },
+            {
+              "text": "the",
+              "start": 32.222,
+              "end": 32.778
+            },
+            {
+              "text": "morning",
+              "start": 32.778,
+              "end": 33.889
+            },
+            {
+              "text": "finds",
+              "start": 33.889,
+              "end": 34.444
+            },
+            {
+              "text": "us",
+              "start": 34.444,
+              "end": 35.556
+            }
+          ]
+        },
+        {
+          "text": "sing it like nobody knows",
+          "start": 35.556,
+          "end": 40.0,
+          "words": [
+            {
+              "text": "sing",
+              "start": 35.556,
+              "end": 36.111
+            },
+            {
+              "text": "it",
+              "start": 36.111,
+              "end": 36.667
+            },
+            {
+              "text": "like",
+              "start": 36.667,
+              "end": 37.222
+            },
+            {
+              "text": "nobody",
+              "start": 37.222,
+              "end": 38.889
+            },
+            {
+              "text": "knows",
+              "start": 38.889,
+              "end": 40.0
+            }
+          ]
+        },
+        {
+          "text": "the words but us two",
+          "start": 40.0,
+          "end": 44.444,
+          "words": [
+            {
+              "text": "the",
+              "start": 40.0,
+              "end": 40.556
+            },
+            {
+              "text": "words",
+              "start": 40.556,
+              "end": 41.111
+            },
+            {
+              "text": "but",
+              "start": 41.111,
+              "end": 41.667
+            },
+            {
+              "text": "us",
+              "start": 41.667,
+              "end": 42.222
+            },
+            {
+              "text": "two",
+              "start": 42.222,
+              "end": 44.444
+            }
+          ]
+        },
+        {
+          "text": "The shopfronts all go dark",
+          "start": 44.444,
+          "end": 48.889,
+          "words": [
+            {
+              "text": "The",
+              "start": 44.444,
+              "end": 45.0
+            },
+            {
+              "text": "shopfronts",
+              "start": 45.0,
+              "end": 45.833
+            },
+            {
+              "text": "all",
+              "start": 45.833,
+              "end": 46.667
+            },
+            {
+              "text": "go",
+              "start": 46.667,
+              "end": 47.222
+            },
+            {
+              "text": "dark",
+              "start": 47.222,
+              "end": 48.889
+            }
+          ]
+        },
+        {
+          "text": "the river keeps the neon",
+          "start": 48.889,
+          "end": 53.333,
+          "words": [
+            {
+              "text": "the",
+              "start": 48.889,
+              "end": 49.444
+            },
+            {
+              "text": "river",
+              "start": 49.444,
+              "end": 50.556
+            },
+            {
+              "text": "keeps",
+              "start": 50.556,
+              "end": 51.111
+            },
+            {
+              "text": "the",
+              "start": 51.111,
+              "end": 51.667
+            },
+            {
+              "text": "neon",
+              "start": 51.667,
+              "end": 53.333
+            }
+          ]
+        },
+        {
+          "text": "we write our names in steam",
+          "start": 53.333,
+          "end": 57.778,
+          "words": [
+            {
+              "text": "we",
+              "start": 53.333,
+              "end": 53.889
+            },
+            {
+              "text": "write",
+              "start": 53.889,
+              "end": 54.444
+            },
+            {
+              "text": "our",
+              "start": 54.444,
+              "end": 54.722
+            },
+            {
+              "text": "names",
+              "start": 54.722,
+              "end": 55.556
+            },
+            {
+              "text": "in",
+              "start": 55.556,
+              "end": 56.111
+            },
+            {
+              "text": "steam",
+              "start": 56.111,
+              "end": 57.778
+            }
+          ]
+        },
+        {
+          "text": "on every window that we pass",
+          "start": 57.778,
+          "end": 62.222,
+          "words": [
+            {
+              "text": "on",
+              "start": 57.778,
+              "end": 58.333
+            },
+            {
+              "text": "every",
+              "start": 58.333,
+              "end": 59.444
+            },
+            {
+              "text": "window",
+              "start": 59.444,
+              "end": 60.556
+            },
+            {
+              "text": "that",
+              "start": 60.556,
+              "end": 61.111
+            },
+            {
+              "text": "we",
+              "start": 61.111,
+              "end": 61.667
+            },
+            {
+              "text": "pass",
+              "start": 61.667,
+              "end": 62.222
+            }
+          ]
+        },
+        {
+          "text": "So turn the city lights",
+          "start": 62.222,
+          "end": 66.667,
+          "words": [
+            {
+              "text": "So",
+              "start": 62.222,
+              "end": 62.778
+            },
+            {
+              "text": "turn",
+              "start": 62.778,
+              "end": 63.333
+            },
+            {
+              "text": "the",
+              "start": 63.333,
+              "end": 63.889
+            },
+            {
+              "text": "city",
+              "start": 63.889,
+              "end": 65.0
+            },
+            {
+              "text": "lights",
+              "start": 65.0,
+              "end": 66.667
+            }
+          ]
+        },
+        {
+          "text": "up till the morning finds us",
+          "start": 66.667,
+          "end": 71.111,
+          "words": [
+            {
+              "text": "up",
+              "start": 66.667,
+              "end": 67.222
+            },
+            {
+              "text": "till",
+              "start": 67.222,
+              "end": 67.778
+            },
+            {
+              "text": "the",
+              "start": 67.778,
+              "end": 68.333
+            },
+            {
+              "text": "morning",
+              "start": 68.333,
+              "end": 69.444
+            },
+            {
+              "text": "finds",
+              "start": 69.444,
+              "end": 70.0
+            },
+            {
+              "text": "us",
+              "start": 70.0,
+              "end": 71.111
+            }
+          ]
+        },
+        {
+          "text": "sing it like nobody knows",
+          "start": 71.111,
+          "end": 75.556,
+          "words": [
+            {
+              "text": "sing",
+              "start": 71.111,
+              "end": 71.667
+            },
+            {
+              "text": "it",
+              "start": 71.667,
+              "end": 72.222
+            },
+            {
+              "text": "like",
+              "start": 72.222,
+              "end": 72.778
+            },
+            {
+              "text": "nobody",
+              "start": 72.778,
+              "end": 74.444
+            },
+            {
+              "text": "knows",
+              "start": 74.444,
+              "end": 75.556
+            }
+          ]
+        },
+        {
+          "text": "the words but us two",
+          "start": 75.556,
+          "end": 80.0,
+          "words": [
+            {
+              "text": "the",
+              "start": 75.556,
+              "end": 76.111
+            },
+            {
+              "text": "words",
+              "start": 76.111,
+              "end": 76.667
+            },
+            {
+              "text": "but",
+              "start": 76.667,
+              "end": 77.222
+            },
+            {
+              "text": "us",
+              "start": 77.222,
+              "end": 77.778
+            },
+            {
+              "text": "two",
+              "start": 77.778,
+              "end": 80.0
+            }
+          ]
+        },
+        {
+          "text": "la la la la",
+          "start": 80.0,
+          "end": 84.444,
+          "words": [
+            {
+              "text": "la",
+              "start": 80.0,
+              "end": 81.111
+            },
+            {
+              "text": "la",
+              "start": 81.111,
+              "end": 82.222
+            },
+            {
+              "text": "la",
+              "start": 82.222,
+              "end": 83.333
+            },
+            {
+              "text": "la",
+              "start": 83.333,
+              "end": 84.444
+            }
+          ]
+        },
+        {
+          "text": "till the morning comes",
+          "start": 84.444,
+          "end": 88.889,
+          "words": [
+            {
+              "text": "till",
+              "start": 84.444,
+              "end": 85.556
+            },
+            {
+              "text": "the",
+              "start": 85.556,
+              "end": 86.111
+            },
+            {
+              "text": "morning",
+              "start": 86.111,
+              "end": 87.222
+            },
+            {
+              "text": "comes",
+              "start": 87.222,
+              "end": 88.889
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twinkle",
+      "title": "Twinkle, Twinkle, Little Star",
+      "artist": "Traditional · warm-up",
+      "mood": "Easy warm-up · 96 BPM · key of C",
+      "bpm": 96,
+      "duration": 39.0,
+      "audio": "twinkle.mp3",
+      "lines": [
+        {
+          "text": "Twinkle twinkle little star",
+          "start": 5.0,
+          "end": 10.0,
+          "words": [
+            {
+              "text": "Twinkle",
+              "start": 5.0,
+              "end": 6.25
+            },
+            {
+              "text": "twinkle",
+              "start": 6.25,
+              "end": 7.5
+            },
+            {
+              "text": "little",
+              "start": 7.5,
+              "end": 8.75
+            },
+            {
+              "text": "star",
+              "start": 8.75,
+              "end": 10.0
+            }
+          ]
+        },
+        {
+          "text": "how I wonder what you are",
+          "start": 10.0,
+          "end": 15.0,
+          "words": [
+            {
+              "text": "how",
+              "start": 10.0,
+              "end": 10.625
+            },
+            {
+              "text": "I",
+              "start": 10.625,
+              "end": 11.25
+            },
+            {
+              "text": "wonder",
+              "start": 11.25,
+              "end": 12.5
+            },
+            {
+              "text": "what",
+              "start": 12.5,
+              "end": 13.125
+            },
+            {
+              "text": "you",
+              "start": 13.125,
+              "end": 13.75
+            },
+            {
+              "text": "are",
+              "start": 13.75,
+              "end": 15.0
+            }
+          ]
+        },
+        {
+          "text": "Up above the world so high",
+          "start": 15.0,
+          "end": 20.0,
+          "words": [
+            {
+              "text": "Up",
+              "start": 15.0,
+              "end": 15.625
+            },
+            {
+              "text": "above",
+              "start": 15.625,
+              "end": 16.875
+            },
+            {
+              "text": "the",
+              "start": 16.875,
+              "end": 17.5
+            },
+            {
+              "text": "world",
+              "start": 17.5,
+              "end": 18.125
+            },
+            {
+              "text": "so",
+              "start": 18.125,
+              "end": 18.75
+            },
+            {
+              "text": "high",
+              "start": 18.75,
+              "end": 20.0
+            }
+          ]
+        },
+        {
+          "text": "like a diamond in the sky",
+          "start": 20.0,
+          "end": 25.0,
+          "words": [
+            {
+              "text": "like",
+              "start": 20.0,
+              "end": 20.625
+            },
+            {
+              "text": "a",
+              "start": 20.625,
+              "end": 21.25
+            },
+            {
+              "text": "diamond",
+              "start": 21.25,
+              "end": 22.5
+            },
+            {
+              "text": "in",
+              "start": 22.5,
+              "end": 23.125
+            },
+            {
+              "text": "the",
+              "start": 23.125,
+              "end": 23.75
+            },
+            {
+              "text": "sky",
+              "start": 23.75,
+              "end": 25.0
+            }
+          ]
+        },
+        {
+          "text": "Twinkle twinkle little star",
+          "start": 25.0,
+          "end": 30.0,
+          "words": [
+            {
+              "text": "Twinkle",
+              "start": 25.0,
+              "end": 26.25
+            },
+            {
+              "text": "twinkle",
+              "start": 26.25,
+              "end": 27.5
+            },
+            {
+              "text": "little",
+              "start": 27.5,
+              "end": 28.75
+            },
+            {
+              "text": "star",
+              "start": 28.75,
+              "end": 30.0
+            }
+          ]
+        },
+        {
+          "text": "how I wonder what you are",
+          "start": 30.0,
+          "end": 35.0,
+          "words": [
+            {
+              "text": "how",
+              "start": 30.0,
+              "end": 30.625
+            },
+            {
+              "text": "I",
+              "start": 30.625,
+              "end": 31.25
+            },
+            {
+              "text": "wonder",
+              "start": 31.25,
+              "end": 32.5
+            },
+            {
+              "text": "what",
+              "start": 32.5,
+              "end": 33.125
+            },
+            {
+              "text": "you",
+              "start": 33.125,
+              "end": 33.75
+            },
+            {
+              "text": "are",
+              "start": 33.75,
+              "end": 35.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
