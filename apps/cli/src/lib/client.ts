@@ -26,6 +26,25 @@ const authedFetch = (async (
 }) as typeof fetch;
 
 // The base URL lives here (one place); $url() keeps every consumer in sync.
-export const client = hc<AppType>("http://127.0.0.1:3000/", {
-  fetch: authedFetch,
-});
+//
+// Which server to talk to, in priority order:
+//   1. SERVER_URL        — set at runtime, so an installed binary can be pointed
+//                          somewhere else without rebuilding.
+//   2. BUILD_SERVER_URL  — injected by scripts/build.ts from SERVER_URL at build
+//                          time, so a published binary works with no .env and no
+//                          environment set at all.
+//   3. localhost         — what a fresh checkout runs against.
+//
+// Both names are the same thing at different moments, which is why they share a
+// suffix. BUILD_SERVER_URL is never set by a user; it only exists as a literal
+// the bundler substitutes, and reads as `undefined` when running from source.
+//
+// Trailing slashes are trimmed: hc joins paths onto this, and a doubled slash
+// would miss the route.
+const SERVER_URL = (
+  process.env.SERVER_URL ??
+  process.env.BUILD_SERVER_URL ??
+  "http://127.0.0.1:3000"
+).replace(/\/+$/, "");
+
+export const client = hc<AppType>(SERVER_URL, { fetch: authedFetch });

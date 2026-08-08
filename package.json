@@ -12,6 +12,7 @@
     "dev:server": "bun --filter=@arthurcode/server dev",
     "cli": "cd apps/cli && bun run start",
     "dev:cli": "cd apps/cli && bun run dev",
+    "build:cli": "bun --filter=@arthurcode/cli build:cli",
     "check": "bunx tsc -p packages/shared && bunx tsc -p packages/ai && bunx tsc -p packages/database && bunx tsc -p packages/payments && bunx tsc -p apps/server && bunx tsc -p apps/cli",
     "db:generate": "bun --filter=@arthurcode/database db:generate",
     "db:push": "bun --filter=@arthurcode/database db:push",

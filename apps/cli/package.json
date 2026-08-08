@@ -14,8 +14,8 @@
   "scripts": {
     "start": "bun run src/index.tsx",
     "dev": "bun run --watch src/index.tsx",
-    "build": "bun run build.ts",
-    "build:standalone": "bun build --compile --outfile=dist/lightcode src/index.tsx"
+    "build:cli": "bun --env-file=../../.env scripts/build.ts",
+    "build:standalone": "bun --env-file=../../.env build --compile --outfile=dist/lightcode src/index.tsx"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.195",

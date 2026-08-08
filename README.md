@@ -112,13 +112,13 @@ bun run check
 To run the agent in any directory, build the binary and link it once:
 
 ```bash
-cd apps/cli && bun run build && bun link
+bun run build:cli && cd apps/cli && bun link
 ```
 
-`build` emits two files: `dist/index.bundle.js` (the code) and `dist/index.js`
-(a one-line shebang wrapper, marked executable). `package.json`'s `bin` points
-at the wrapper, so `bun link` puts `lightcode` on your `PATH`. Then, with the
-server running:
+`build:cli` emits two files: `dist/index.bundle.js` (the code) and
+`dist/index.js` (a one-line shebang wrapper, marked executable).
+`package.json`'s `bin` points at the wrapper, so `bun link` puts `lightcode` on
+your `PATH`. Then, with the server running:
 
 ```bash
 cd ~/your/project && lightcode
@@ -128,9 +128,24 @@ The directory you launch from becomes the agent's workspace root — file tools
 are confined to it. The CLI loads its own `apps/cli/.env`, so configuration
 travels with the install rather than depending on your current directory.
 
-Because the linked binary is the built output, **re-run `bun run build` after
-changing CLI source**. For day-to-day work use `bun run dev:cli`, which runs
-straight from source with no build step.
+Because the linked binary is the built output, **re-run `bun run build:cli`
+after changing CLI source**. For day-to-day work use `bun run dev:cli`, which
+runs straight from source with no build step.
+
+### Pointing the CLI at a deployed server
+
+The server address resolves in three steps, first match wins:
+
+1. `SERVER_URL` in the environment at runtime
+2. the value baked in at build time
+3. `http://127.0.0.1:3000`
+
+To bake one in, put `SERVER_URL` (protocol, no trailing slash) in the
+**repo-root** `.env` — see [`.env.example`](.env.example) — and run
+`bun run build:cli`. The build prints which server it embedded. A binary built
+this way needs no `.env` and no environment set, so it works for someone who
+just installs it; and because step 1 still applies, they can point it elsewhere
+with `SERVER_URL=… lightcode` without rebuilding.
 
 > Two details the build encodes, both learned the hard way. The shebang lives in
 > a wrapper we generate rather than in a bundler banner, so it is guaranteed to
