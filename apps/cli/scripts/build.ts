@@ -68,10 +68,12 @@ const devManifest = (await Bun.file(join(CLI_DIR, "package.json")).json()) as {
   dependencies: Record<string, string>;
 };
 
-// Only what stayed external at bundle time is a real dependency. Sourced from
-// the same `external` list above so the two can't disagree.
+// What stayed external at bundle time, plus react: @opentui/react declares it
+// as a *peer* and imports it at runtime from its own node_modules, so it has to
+// be installed alongside. npm happens to auto-install peers, but relying on that
+// leaves the release tarball (which vendors this tree) broken — declare it.
 const runtimeDeps = Object.fromEntries(
-  EXTERNAL.map((name) => [name, devManifest.dependencies[name]]),
+  [...EXTERNAL, "react"].map((name) => [name, devManifest.dependencies[name]]),
 );
 
 writeFileSync(

@@ -5,3 +5,6 @@ dist/
 .env*
 !.env.example
 packages/database/generated/
+
+# CLI release tarballs (built by scripts/package-cli-release.sh)
+release/

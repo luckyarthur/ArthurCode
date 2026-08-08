@@ -10,11 +10,19 @@ The CLI installs as the `lightcode` command.
 ## Install
 
 ```bash
-bunx lightcode
+curl -fsSL https://raw.githubusercontent.com/<owner>/lightcode/main/install.sh | sh
 ```
 
-Or install it globally:
+This downloads the release tarball for your platform, unpacks it to
+`~/.local/share/lightcode`, and links `lightcode` into `~/.local/bin`. The
+tarball carries its own dependencies, including OpenTUI's native library, so no
+package manager is involved.
 
+Or, if you'd rather go through npm:
+
+```bash
+bunx lightcode
+```
 ```bash
 bun install -g lightcode
 ```
@@ -171,6 +179,21 @@ with `SERVER_URL=… lightcode` without rebuilding.
 > platform-native sidecar, and bundling it makes that resolve against Bun's
 > global cache, which can hold a different version than the one installed here —
 > the mismatch fails at startup with a missing-symbol error.
+
+### Cutting a release
+
+```bash
+bun run package:cli
+```
+
+Builds the CLI and writes `release/lightcode-<os>-<arch>.tgz`, containing
+`dist/` plus an installed dependency tree (OpenTUI, its platform-native
+sidecar, React). The tarball is **platform-specific**, so run this once per
+platform you support and upload the results as GitHub Release assets —
+`install.sh` fetches the one matching the user's machine by that filename.
+
+Set `SERVER_URL` in the root `.env` first; the build prints which server it
+embedded.
 
 ### Standalone binary
 
