@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "postinstall": "prisma generate",
+    "postinstall": "bunx --bun prisma generate",
     "db:generate": "bunx --bun prisma generate",
     "db:push": "bunx --bun prisma db push",
     "db:studio": "bunx --bun prisma studio"
