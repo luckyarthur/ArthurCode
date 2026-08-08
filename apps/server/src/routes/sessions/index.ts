@@ -87,7 +87,7 @@ export const sessions = new Hono<AuthEnv>()
     }),
     async (c) => {
       const { id: sessionId } = c.req.valid('param')
-      const { messages, modelId } = c.req.valid('json')
+      const { messages, modelId, modeId } = c.req.valid('json')
       const userId = c.get('userId')
       // Guard ownership before doing any work: only stream into (and persist to)
       // a session that belongs to the caller. An unknown or someone else's id is
@@ -105,7 +105,7 @@ export const sessions = new Hono<AuthEnv>()
       // streamed response. Tools have no `execute`, so each call streams to the
       // CLI for client-side execution exactly as before. The userId scopes the
       // usage audit this turn records.
-      const result = await chatAgent(userId, modelId ?? DEFAULT_MODEL_ID).stream({
+      const result = await chatAgent(userId, modelId ?? DEFAULT_MODEL_ID, modeId).stream({
         messages: await convertToModelMessages(messages),
       })
       return result.toUIMessageStreamResponse({

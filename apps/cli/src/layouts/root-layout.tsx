@@ -4,6 +4,7 @@ import { DialogProvider, type DialogId } from "../components/dialog";
 import { SessionsDialog } from "../components/sessions-dialog";
 import { ThemeDialog } from "../components/theme-dialog";
 import { ModelDialog } from "../components/model-dialog";
+import { ModeDialog } from "../components/mode-dialog";
 import { UsageDialog } from "../components/usage-dialog";
 import { ChatConfigProvider } from "../lib/chat-config";
 
@@ -16,6 +17,7 @@ const DIALOGS: Record<DialogId, ReactNode> = {
   sessions: <SessionsDialog />,
   theme: <ThemeDialog />,
   model: <ModelDialog />,
+  mode: <ModeDialog />,
   usage: <UsageDialog />,
 };
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { safeValidateUIMessages } from 'ai'
 import { models, type ModelId } from '@arthurcode/ai/models'
+import { modes, type ModeId } from '@arthurcode/ai/modes'
 
 // A literal union of every id in the flat model registry (@arthurcode/ai/models),
 // built from `models` so it can never drift from what's actually registered.
@@ -17,6 +18,17 @@ const modelIdLiterals = models.map((model) => z.literal(model.id)) as [
 ]
 
 export const codingAgentModelIdSchema = z.union(modelIdLiterals)
+
+// Same shape for modes: a literal union built from the registry, so an unknown
+// mode is a 400 rather than something the agent has to interpret. Mode decides
+// which tools the turn gets, so this is a capability boundary — worth rejecting
+// at the edge rather than defaulting silently.
+const modeIdLiterals = modes.map((mode) => z.literal(mode.id)) as [
+  z.ZodLiteral<ModeId>,
+  ...z.ZodLiteral<ModeId>[],
+]
+
+export const codingAgentModeIdSchema = z.union(modeIdLiterals)
 
 // The session id is minted by `POST /sessions` and lives in the URL from then
 // on, so the path param is the single source of truth for which session a turn
@@ -39,6 +51,9 @@ export const sendMessagesSchema = z.object({
   // default. When present it must be a known registry id — see
   // codingAgentModelIdSchema above.
   modelId: codingAgentModelIdSchema.optional(),
+  // Which mode the turn runs in, deciding the agent's tool set. Optional so an
+  // older client still works; the route falls back to the registry default.
+  modeId: codingAgentModeIdSchema.optional(),
   messages: z
     .array(z.unknown())
     .min(1)

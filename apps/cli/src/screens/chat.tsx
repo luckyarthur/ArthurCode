@@ -33,7 +33,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   const initialInput = parsed.success ? parsed.data.input : "";
   // `modelId` for display (re-renders the footer when /model switches it);
   // `getModelId` for the transport, which must not capture a stale value.
-  const { modelId, getModelId } = useChatConfig();
+  const { modelId, modeId, getModelId, getModeId } = useChatConfig();
   const toast = useToast();
 
   // The chat hook — transport wiring plus the client-side tool loop — lives in
@@ -56,7 +56,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     // not an object: the transport is built once per session, so a captured
     // value would freeze at mount. getModelId() reads a ref, so switching model
     // mid-session (via /model) takes effect on the very next submit.
-    body: () => ({ modelId: getModelId() }),
+    body: () => ({ modelId: getModelId(), modeId: getModeId() }),
     // A credit-gated turn fails with 402 and a JSON body the transport surfaces
     // as the error message. Translate that into an actionable toast instead of
     // letting a raw payload reach the transcript; anything else falls through to
@@ -97,6 +97,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         placeholder="Reply…"
         disabled={isBusy}
         modelId={modelId}
+        modeId={modeId}
         onSubmit={(text) => sendMessage({ text })}
         onCommand={runCommand}
       />

@@ -5,7 +5,9 @@ import { Popover } from "./popover";
 import { useCommandPopover } from "../lib/use-command-popover";
 import { useFileMentionPopover } from "../lib/use-file-mention-popover";
 import { useLayer, useLayers } from "../lib/layers";
+import { useTheme } from "../lib/theme";
 import { getModel, getCodingAgentProviderLabel } from "@arthurcode/ai/models";
+import { getMode } from "@arthurcode/ai/modes";
 import type { Command } from "../lib/commands";
 
 const LAYER_ID = "chatTextArea";
@@ -19,6 +21,9 @@ interface ChatTextAreaProps {
   // useChatConfig by the screen) rather than read here, keeping this component a
   // presentational input.
   modelId?: string;
+  // The active mode, shown in the footer. It decides which tools the agent has,
+  // so it belongs on screen — "plan" looks like a broken build otherwise.
+  modeId?: string;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -27,9 +32,11 @@ export function ChatTextArea({
   onSubmit,
   onCommand,
   modelId,
+  modeId,
   placeholder = "Ask anything…",
   disabled,
 }: ChatTextAreaProps) {
+  const theme = useTheme();
   const ref = useRef<TextareaRenderable>(null);
   const popover = useCommandPopover({
     textareaRef: ref,
@@ -53,6 +60,7 @@ export function ChatTextArea({
   const providerLabel = modelId
     ? getCodingAgentProviderLabel(modelId)
     : undefined;
+  const modeLabel = modeId ? getMode(modeId)?.label : undefined;
   const modelLabel = model
     ? providerLabel
       ? `${model.label} · ${providerLabel}`
@@ -140,7 +148,23 @@ export function ChatTextArea({
               ? "↑↓ to choose · enter to insert · esc to dismiss"
               : "enter to submit · shift+enter for newline · ctrl+c to exit"}
         </text>
-        {modelLabel && <text attributes={TextAttributes.DIM}>{modelLabel}</text>}
+        <box flexDirection="row">
+          {modeLabel && (
+            <text fg={theme.accent} attributes={TextAttributes.BOLD}>
+              {modeLabel.toLowerCase()}
+            </text>
+          )}
+          {modeLabel && modelLabel && (
+            // Spacing comes from layout, not literal spaces — OpenTUI collapses
+            // leading whitespace inside a text node.
+            <box paddingX={1}>
+              <text attributes={TextAttributes.DIM}>·</text>
+            </box>
+          )}
+          {modelLabel && (
+            <text attributes={TextAttributes.DIM}>{modelLabel}</text>
+          )}
+        </box>
       </box>
     </box>
   );

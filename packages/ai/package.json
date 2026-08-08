@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/agent.ts",
     "./models": "./src/models.ts",
+    "./modes": "./src/modes.ts",
     "./provider": "./src/provider.ts",
     "./react": "./src/react.ts",
     "./tools": "./src/tools/index.ts",

@@ -95,6 +95,13 @@ const COMMANDS: Command[] = [
     },
   },
   {
+    name: "mode",
+    description: "Switch between build and plan",
+    run: (ctx) => {
+      ctx.dialog.open("mode");
+    },
+  },
+  {
     name: "upgrade",
     description: "Buy credits",
     run: ({ toast }) => {

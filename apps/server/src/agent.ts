@@ -12,12 +12,13 @@ import { recordUsage } from './usage-log'
 // is the caller's choice — the route passes whatever the CLI sent (validated
 // against the registry), falling back to the default. A factory, not a
 // module-level singleton, so that choice can differ per turn without a restart.
-export function chatAgent(userId: string, modelId: string) {
+export function chatAgent(userId: string, modelId: string, modeId?: string) {
   // The registry is the source of truth for a model's provider, so the audit
   // records the same provider the agent will actually call.
   const info = getModel(modelId)
   return createChatAgent({
     modelId,
+    modeId,
     // Fire-and-forget local token audit; recordUsage swallows its own errors, so
     // a failed write never affects the streamed response. userId scopes the audit
     // to the caller so GET /usage totals are per-user.

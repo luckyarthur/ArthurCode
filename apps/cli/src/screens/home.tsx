@@ -16,7 +16,7 @@ export function Home() {
   const theme = useTheme();
   // Home shows the same model footer as the chat screen, so /model can be used
   // before the first message and the choice carries into the session.
-  const { modelId } = useChatConfig();
+  const { modelId, modeId } = useChatConfig();
   const [error, setError] = useState<string | null>(null);
 
   // Mint the session on the server first, then route to /sessions/:id carrying
@@ -53,6 +53,7 @@ export function Home() {
       <TokenUsage />
       <ChatTextArea
         modelId={modelId}
+        modeId={modeId}
         onSubmit={startSession}
         onCommand={runCommand}
       />
