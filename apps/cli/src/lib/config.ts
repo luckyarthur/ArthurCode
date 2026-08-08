@@ -1,4 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -10,11 +17,40 @@ import { debugLog } from "./debug-log";
 // watching, no schema migration, deliberately minimal.
 // Exported so the credentials store (lib/credentials.ts) puts its own file in
 // the same dir without duplicating the XDG resolution.
-export const CONFIG_DIR = join(
-  process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
-  "litecode",
-);
+const XDG_BASE = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+export const CONFIG_DIR = join(XDG_BASE, "lightcode");
 export const CONFIG_FILE = join(CONFIG_DIR, "config.json");
+
+// The directory was named "litecode" before the CLI settled on "lightcode".
+// Move the old files across on first run so nobody is silently signed out or
+// reset to the default theme. Best-effort and silent: if it fails, the worst
+// case is re-running /login and re-picking a theme.
+//
+// Runs lazily (from readConfig / the credentials store) rather than as an import
+// side effect, so merely importing this module touches no disk.
+const LEGACY_DIR = join(XDG_BASE, "litecode");
+let migrated = false;
+
+export function migrateLegacyConfigDir(): void {
+  if (migrated) return;
+  migrated = true;
+  try {
+    if (existsSync(CONFIG_DIR) || !existsSync(LEGACY_DIR)) return;
+    mkdirSync(CONFIG_DIR, { recursive: true });
+    for (const name of ["config.json", "credentials.json"]) {
+      const from = join(LEGACY_DIR, name);
+      if (!existsSync(from)) continue;
+      const to = join(CONFIG_DIR, name);
+      renameSync(from, to);
+      // credentials.json holds tokens; a moved file must not land with looser
+      // bits than saveCredentials would have written.
+      if (name === "credentials.json") chmodSync(to, 0o600);
+    }
+    debugLog("migrated config dir", LEGACY_DIR, "->", CONFIG_DIR);
+  } catch (error) {
+    debugLog("config dir migration failed", error);
+  }
+}
 
 // The persisted shape. A config file is untrusted external input (hand-editable,
 // possibly stale), so every field is optional and validated with Zod rather than
@@ -31,6 +67,7 @@ export type Config = z.infer<typeof configSchema>;
 // Read + validate the config, returning {} for a missing, unreadable, or invalid
 // file. Never throws — a bad config must not stop the app from starting.
 export function readConfig(): Config {
+  migrateLegacyConfigDir();
   try {
     const parsed = configSchema.safeParse(
       JSON.parse(readFileSync(CONFIG_FILE, "utf8")),

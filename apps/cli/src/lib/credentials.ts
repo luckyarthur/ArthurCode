@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { CONFIG_DIR } from "./config";
+import { CONFIG_DIR, migrateLegacyConfigDir } from "./config";
 import { debugLog } from "./debug-log";
 
 // The persisted sign-in session, kept in its own owner-only file — separate from
@@ -30,6 +30,7 @@ export type Credentials = z.infer<typeof credentialsSchema>;
 // The current session, or undefined when signed out (missing, unreadable, or
 // invalid file). Never throws.
 export function readCredentials(): Credentials | undefined {
+  migrateLegacyConfigDir(); // no-op after the first call
   try {
     const parsed = credentialsSchema.safeParse(
       JSON.parse(readFileSync(CREDENTIALS_FILE, "utf8")),

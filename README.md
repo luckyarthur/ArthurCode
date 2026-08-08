@@ -7,6 +7,24 @@ directory you launched from.
 
 The CLI installs as the `lightcode` command.
 
+## Install
+
+```bash
+bunx lightcode
+```
+
+Or install it globally:
+
+```bash
+bun install -g lightcode
+```
+
+Requires [Bun](https://bun.sh) — the CLI uses Bun's runtime APIs, so Node can't
+run it. The published binary talks to whichever server was baked in at build
+time; override per-run with `SERVER_URL=https://… lightcode`.
+
+The rest of this document covers running the project from source.
+
 ## Requirements
 
 | | |

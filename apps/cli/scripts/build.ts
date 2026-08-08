@@ -28,12 +28,16 @@ const OUT_DIR = join(CLI_DIR, "dist");
 // Undefined when unset, which client.ts falls through to its default.
 const buildServerUrl = process.env.SERVER_URL?.replace(/\/+$/, "");
 
+// Left out of the bundle, so these are the published package's real
+// dependencies — the generated manifest below reads this same list.
+const EXTERNAL = ["@opentui/core", "@opentui/react"];
+
 const result = await Bun.build({
   entrypoints: [join(CLI_DIR, "src", "index.tsx")],
   outdir: OUT_DIR,
   target: "bun",
   naming: { entry: "index.bundle.js" },
-  external: ["@opentui/core", "@opentui/react"],
+  external: EXTERNAL,
   // Substituted textually into the bundle. Using the `process.env.` form (rather
   // than a bare identifier) means the expression is simply `undefined` when
   // running from source, instead of throwing a ReferenceError.
@@ -50,6 +54,46 @@ if (!result.success) {
 const wrapper = join(OUT_DIR, "index.js");
 writeFileSync(wrapper, '#!/usr/bin/env bun\nimport "./index.bundle.js";\n');
 chmodSync(wrapper, 0o755);
+
+// The manifest we publish. It is generated rather than reusing
+// apps/cli/package.json, which cannot go to npm: that one depends on
+// @arthurcode/* at `workspace:*` (unresolvable outside this repo) plus a dozen
+// packages the bundler already inlined. Everything here is derived from the dev
+// manifest so versions can't drift.
+//
+// Publish from dist/ (`npm publish apps/cli/dist`), so the tarball is exactly
+// these three files — no source, no .env.
+const devManifest = (await Bun.file(join(CLI_DIR, "package.json")).json()) as {
+  version: string;
+  dependencies: Record<string, string>;
+};
+
+// Only what stayed external at bundle time is a real dependency. Sourced from
+// the same `external` list above so the two can't disagree.
+const runtimeDeps = Object.fromEntries(
+  EXTERNAL.map((name) => [name, devManifest.dependencies[name]]),
+);
+
+writeFileSync(
+  join(OUT_DIR, "package.json"),
+  `${JSON.stringify(
+    {
+      name: "lightcode",
+      version: devManifest.version,
+      description: "A coding agent that runs in your terminal.",
+      license: "MIT",
+      type: "module",
+      bin: { lightcode: "./index.js" },
+      dependencies: runtimeDeps,
+      // Advisory only — npm won't enforce it — but the CLI genuinely requires
+      // Bun at runtime (the bundle calls Bun.file/serve/write/inspect), so the
+      // requirement belongs in the metadata as well as the README.
+      engines: { bun: ">=1.3.0" },
+    },
+    null,
+    2,
+  )}\n`,
+);
 
 const bundle = Bun.file(join(OUT_DIR, "index.bundle.js"));
 console.log(
