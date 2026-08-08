@@ -1,7 +1,7 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Builds the `lightcode` binary. Run via `bun run build:cli`, which passes
+// Builds the `arthurcode` binary. Run via `bun run build:cli`, which passes
 // --env-file=../../.env so the repo-root .env is loaded before this executes
 // (a missing file is not an error, so an unconfigured checkout still builds).
 //
@@ -80,12 +80,12 @@ writeFileSync(
   join(OUT_DIR, "package.json"),
   `${JSON.stringify(
     {
-      name: "lightcode",
+      name: "arthurcode",
       version: devManifest.version,
       description: "A coding agent that runs in your terminal.",
       license: "MIT",
       type: "module",
-      bin: { lightcode: "./index.js" },
+      bin: { arthurcode: "./index.js" },
       dependencies: runtimeDeps,
       // Advisory only — npm won't enforce it — but the CLI genuinely requires
       // Bun at runtime (the bundle calls Bun.file/serve/write/inspect), so the

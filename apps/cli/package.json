@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/index.tsx",
   "bin": {
-    "lightcode": "./dist/index.js"
+    "arthurcode": "./dist/index.js"
   },
   "files": [
     "dist",
@@ -15,7 +15,7 @@
     "start": "bun run src/index.tsx",
     "dev": "bun run --watch src/index.tsx",
     "build:cli": "bun --env-file=../../.env scripts/build.ts",
-    "build:standalone": "bun --env-file=../../.env build --compile --outfile=dist/lightcode src/index.tsx"
+    "build:standalone": "bun --env-file=../../.env build --compile --outfile=dist/arthurcode src/index.tsx"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.195",

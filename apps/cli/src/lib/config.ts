@@ -18,27 +18,34 @@ import { debugLog } from "./debug-log";
 // Exported so the credentials store (lib/credentials.ts) puts its own file in
 // the same dir without duplicating the XDG resolution.
 const XDG_BASE = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
-export const CONFIG_DIR = join(XDG_BASE, "lightcode");
+export const CONFIG_DIR = join(XDG_BASE, "arthurcode");
 export const CONFIG_FILE = join(CONFIG_DIR, "config.json");
 
-// The directory was named "litecode" before the CLI settled on "lightcode".
-// Move the old files across on first run so nobody is silently signed out or
-// reset to the default theme. Best-effort and silent: if it fails, the worst
+// This directory has been named twice before: "litecode", then "lightcode",
+// before the project settled on "arthurcode". Both are checked, newest first,
+// so an install from either era carries its login and theme forward instead of
+// silently signing the user out. Best-effort and silent: if it fails, the worst
 // case is re-running /login and re-picking a theme.
 //
 // Runs lazily (from readConfig / the credentials store) rather than as an import
 // side effect, so merely importing this module touches no disk.
-const LEGACY_DIR = join(XDG_BASE, "litecode");
+const LEGACY_DIRS = ["lightcode", "litecode"];
 let migrated = false;
 
 export function migrateLegacyConfigDir(): void {
   if (migrated) return;
   migrated = true;
   try {
-    if (existsSync(CONFIG_DIR) || !existsSync(LEGACY_DIR)) return;
+    // An existing new-side directory always wins — never overwrite current data
+    // with something older.
+    if (existsSync(CONFIG_DIR)) return;
+    const legacy = LEGACY_DIRS.map((name) => join(XDG_BASE, name)).find(
+      existsSync,
+    );
+    if (!legacy) return;
     mkdirSync(CONFIG_DIR, { recursive: true });
     for (const name of ["config.json", "credentials.json"]) {
-      const from = join(LEGACY_DIR, name);
+      const from = join(legacy, name);
       if (!existsSync(from)) continue;
       const to = join(CONFIG_DIR, name);
       renameSync(from, to);
@@ -46,7 +53,7 @@ export function migrateLegacyConfigDir(): void {
       // bits than saveCredentials would have written.
       if (name === "credentials.json") chmodSync(to, 0o600);
     }
-    debugLog("migrated config dir", LEGACY_DIR, "->", CONFIG_DIR);
+    debugLog("migrated config dir", legacy, "->", CONFIG_DIR);
   } catch (error) {
     debugLog("config dir migration failed", error);
   }

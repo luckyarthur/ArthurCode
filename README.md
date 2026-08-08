@@ -5,31 +5,36 @@ server over a typed RPC boundary; the server owns the model providers, the
 database, and billing, while file edits execute on your machine against the
 directory you launched from.
 
-The CLI installs as the `lightcode` command.
+The CLI installs as the `arthurcode` command.
 
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<owner>/lightcode/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/luckyarthur/ArthurCode/main/install.sh | sh
 ```
 
 This downloads the release tarball for your platform, unpacks it to
-`~/.local/share/lightcode`, and links `lightcode` into `~/.local/bin`. The
+`~/.local/share/arthurcode`, and links `arthurcode` into `~/.local/bin`. The
 tarball carries its own dependencies, including OpenTUI's native library, so no
 package manager is involved.
+
+While the repository is private, both the script URL and the release assets
+require authentication — install by cloning, or run the installer with the
+[GitHub CLI](https://cli.github.com) signed in (`gh auth login`), which it
+falls back to automatically.
 
 Or, if you'd rather go through npm:
 
 ```bash
-bunx lightcode
+bunx arthurcode
 ```
 ```bash
-bun install -g lightcode
+bun install -g arthurcode
 ```
 
 Requires [Bun](https://bun.sh) — the CLI uses Bun's runtime APIs, so Node can't
 run it. The published binary talks to whichever server was baked in at build
-time; override per-run with `SERVER_URL=https://… lightcode`.
+time; override per-run with `SERVER_URL=https://… arthurcode`.
 
 The rest of this document covers running the project from source.
 
@@ -48,7 +53,7 @@ Workspaces live under `apps/*` (deployable end-products) and `packages/*`
 
 | Package | What it does |
 |---|---|
-| `@arthurcode/cli` | The terminal client (OpenTUI + React). Owns the chat UI, slash commands, dialogs, theming, and browser OAuth login. Ships the `lightcode` binary. |
+| `@arthurcode/cli` | The terminal client (OpenTUI + React). Owns the chat UI, slash commands, dialogs, theming, and browser OAuth login. Ships the `arthurcode` binary. |
 | `@arthurcode/server` | Hono HTTP API: chat streaming, sessions, billing, usage, health. Verifies Clerk tokens and scopes every route to a user. |
 | `@arthurcode/ai` | The agent itself — instructions, tool schemas, and the client-side tool executors — plus the model registry (`/models`) and provider factory (`/provider`). The single source of truth for which models exist. |
 | `@arthurcode/database` | Prisma schema and the shared Postgres client. |
@@ -143,11 +148,11 @@ bun run build:cli && cd apps/cli && bun link
 
 `build:cli` emits two files: `dist/index.bundle.js` (the code) and
 `dist/index.js` (a one-line shebang wrapper, marked executable).
-`package.json`'s `bin` points at the wrapper, so `bun link` puts `lightcode` on
+`package.json`'s `bin` points at the wrapper, so `bun link` puts `arthurcode` on
 your `PATH`. Then, with the server running:
 
 ```bash
-cd ~/your/project && lightcode
+cd ~/your/project && arthurcode
 ```
 
 The directory you launch from becomes the agent's workspace root — file tools
@@ -171,7 +176,7 @@ To bake one in, put `SERVER_URL` (protocol, no trailing slash) in the
 `bun run build:cli`. The build prints which server it embedded. A binary built
 this way needs no `.env` and no environment set, so it works for someone who
 just installs it; and because step 1 still applies, they can point it elsewhere
-with `SERVER_URL=… lightcode` without rebuilding.
+with `SERVER_URL=… arthurcode` without rebuilding.
 
 > Two details the build encodes, both learned the hard way. The shebang lives in
 > a wrapper we generate rather than in a bundler banner, so it is guaranteed to
@@ -186,7 +191,7 @@ with `SERVER_URL=… lightcode` without rebuilding.
 bun run package:cli
 ```
 
-Builds the CLI and writes `release/lightcode-<os>-<arch>.tgz`, containing
+Builds the CLI and writes `release/arthurcode-<os>-<arch>.tgz`, containing
 `dist/` plus an installed dependency tree (OpenTUI, its platform-native
 sidecar, React). The tarball is **platform-specific**, so run this once per
 platform you support and upload the results as GitHub Release assets —
@@ -204,7 +209,7 @@ own:
 cd apps/cli && bun run build:standalone
 ```
 
-This produces `dist/lightcode` (~69 MB) via `bun build --compile`, which embeds
+This produces `dist/arthurcode` (~69 MB) via `bun build --compile`, which embeds
 the OpenTUI native library rather than resolving it at runtime.
 
 ## Using it

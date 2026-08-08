@@ -39,7 +39,7 @@ echo "packaging for $PLATFORM"
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-APP="$STAGE/lightcode"
+APP="$STAGE/arthurcode"
 mkdir -p "$APP"
 
 cp "$CLI_DIR/dist/index.js" "$CLI_DIR/dist/index.bundle.js" "$CLI_DIR/dist/package.json" "$APP/"
@@ -63,7 +63,7 @@ if [ ! -d "$APP/node_modules/$SIDECAR" ]; then
 fi
 
 mkdir -p "$OUT_DIR"
-TARBALL="$OUT_DIR/lightcode-$PLATFORM.tgz"
-tar -czf "$TARBALL" -C "$STAGE" lightcode
+TARBALL="$OUT_DIR/arthurcode-$PLATFORM.tgz"
+tar -czf "$TARBALL" -C "$STAGE" arthurcode
 
 echo "wrote $TARBALL ($(du -h "$TARBALL" | cut -f1))"

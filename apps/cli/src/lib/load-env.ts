@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Bun auto-loads `.env` from the *current working directory*. That's wrong for a
-// linked binary: `lightcode` is launched from whatever project the user is
+// linked binary: `arthurcode` is launched from whatever project the user is
 // working in, so the CLI's own configuration (CLERK_*, CLI_THEME, NO_PROXY)
 // would silently vanish the moment you run it outside this repo.
 //
 // So load the CLI package's own .env explicitly, anchored to this file rather
 // than the cwd — the same trick debug-log.ts uses for its log path. Real
 // environment variables always win; this only fills in what isn't already set,
-// so `CLERK_ISSUER=… lightcode` and the cwd's own .env both still override it.
+// so `CLERK_ISSUER=… arthurcode` and the cwd's own .env both still override it.
 //
 // Imported for its side effect, and imported *first* in index.tsx: ES module
 // evaluation follows import order, so this runs before any module that reads
