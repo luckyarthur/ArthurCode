@@ -9,8 +9,16 @@ packages/database/generated/
 # CLI release tarballs (built by scripts/package-cli-release.sh)
 release/
 
-# iOS app: the Xcode project is generated from project.yml by XcodeGen
+# iOS apps: the Xcode projects and their Info.plists are generated from
+# project.yml by XcodeGen
 apps/ios/Sing.xcodeproj/
 apps/ios/Sing/Info.plist
 apps/ios/build/
+apps/ios-conduit/Conduit.xcodeproj/
+apps/ios-conduit/Conduit/Info.plist
+apps/ios-conduit/ConduitTunnel/Info.plist
+apps/ios-conduit/build/
+apps/ios-aloud/Aloud.xcodeproj/
+apps/ios-aloud/Aloud/Info.plist
+apps/ios-aloud/build/
 __pycache__/

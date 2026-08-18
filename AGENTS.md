@@ -63,13 +63,34 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
 - Examples to copy: `routes/sessions/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
 
-## iOS app (`apps/ios`)
+## iOS apps
 
-- **Sing** — a standalone SwiftUI karaoke app (iOS 17+). No backend, no network: songs ship in the bundle, takes are saved on-device. It shares nothing with the TS workspaces, so it is invisible to `bun install` and `bun run check`.
-- **The Xcode project is generated**, not committed: `project.yml` is the source of truth, `cd apps/ios && xcodegen generate` produces `Sing.xcodeproj` (gitignored, like `apps/ios/build/`). Add a target setting or an Info.plist key in `project.yml`; new source files are picked up automatically by the synchronised `Sing` folder.
-- **Swift files are kebab-case** (repo convention) with PascalCase types inside. Sources split `models/`, `audio/`, `views/`; `sing-app.swift` is entry-only.
+All three are standalone SwiftUI apps (iOS 17+) that share nothing with the TS workspaces, so they are invisible to `bun install` and `bun run check`. Each generates its Xcode project from `project.yml` with XcodeGen, and each uses kebab-case Swift file names with PascalCase types inside — one app per directory under `apps/`.
+
+### Sing (`apps/ios`)
+
+- **Sing** — a karaoke app. No backend, no network: songs ship in the bundle, takes are saved on-device.
+- `cd apps/ios && xcodegen generate` produces `Sing.xcodeproj` (gitignored, like `apps/ios/build/`). Add a target setting or an Info.plist key in `project.yml`; new source files are picked up automatically by the synchronised `Sing` folder. Sources split `models/`, `audio/`, `views/`; `sing-app.swift` is entry-only.
 - **Songs are generated assets.** `scripts/karaoke_assets.py` renders the backing tracks *and* emits `songs.json` with word-level lyric timings from the same score, so audio and highlighted lyrics can't drift. Add a song by extending `SONGS` in that script and re-running it — the app needs no change. `scripts/app_icon.py` redraws the icon. Never add commercial recordings to `Resources/`.
 - Details — audio session categories, the `deviceCurrentTime` trick that keeps a recorded vocal in sync with the backing track, and the takes store layout — are in `apps/ios/README.md`.
+
+### Conduit (`apps/ios-conduit`)
+
+- **Conduit** — a rule-based proxy client, built to the architecture `NetworkExtension` forces on this class of app. `apps/ios-conduit/ARCHITECTURE.md` is the analysis of that architecture and the map of what is implemented; `README.md` is how to run it.
+- **Two targets, one shared core.** `Core/` compiles into *both* the `Conduit` app and the `ConduitTunnel` extension — that split is the whole point, since the extension is a separate process that boots from the shared container with no help from the UI. Put engine code in `Core/`, views and the VPN controller in `Conduit/`, and nothing in `ConduitTunnel/` but the provider.
+- **The engine runs without the extension.** `ProxyService` opens a local SOCKS5 + HTTP listener in-process, so the whole rule engine is exercisable on the simulator via `curl -x`. The extension needs a signed `packet-tunnel-provider` entitlement; don't assume it can be tested here.
+- **Outbound dials must set `preferNoProxies`** on their `NWParameters`. Network framework otherwise routes our own outbound connections through the system proxy, which breaks plain HTTP and would loop the tunnel into its own listener.
+- **Configuration is one `Codable` document** (`Profile`), read and written through `ProfileStore`. Nothing else may persist state — the extension can only see what is in that file.
+- **Adding a protocol:** add a case to `ProxyProtocol`, an `Outbound` implementation, a branch in `OutboundFactory`, and parsing in `ProxyURI`. If it can't be dialled, say so via `canDial` rather than failing at runtime.
+
+### Aloud (`apps/ios-aloud`)
+
+- **Aloud** — a text-to-speech reading app: import anything, listen to it, watch each word highlight as it is spoken. No network, no account; voices come from the device. `apps/ios-aloud/ARCHITECTURE.md` analyses the architecture a Speechify-class app is forced into and maps what is implemented; `README.md` is how to run it.
+- **`SpeechTimeline` is the centre of the app.** Word and sentence *speech marks* — character ranges into the text plus millisecond offsets into the audio — are what the highlight, the scrubber and tap-to-seek are all lookups in. Anything that needs to relate text to audio goes through it, never through a second timing source.
+- **Two engines, one `SpeechEngine` protocol.** `PrerenderedEngine` synthesises to AAC up front and keeps marks (seekable); `LiveEngine` speaks straight from `AVSpeechSynthesizer` (instant, unseekable). Views bind only to `ReaderController`, so neither engine is visible to the UI — that seam is where a cloud voice would slot in.
+- **Marks are made in `speech/speech-renderer.swift`** by counting frames delivered to `AVSpeechSynthesizer.write` when `willSpeakRangeOfSpeechString` fires. Render at `AVSpeechUtteranceDefaultSpeechRate` only: the timeline must stay in 1× time, because playback speed is applied downstream by `AVAudioUnitTimePitch` and must never invalidate a mark.
+- **Reading position is a character offset**, never a word index or a timestamp — those belong to one render in one voice, and changing voice throws the timeline away.
+- Adding an import format means adding one file under `text/` that returns plain text plus a `DocumentSource` case. Nothing downstream may learn where text came from.
 
 ## LLM models & providers (`packages/ai`)
 
