@@ -22,7 +22,7 @@ struct ReaderTextView: UIViewRepresentable {
         view.isEditable = false
         view.isSelectable = false
         view.backgroundColor = .clear
-        view.textContainerInset = UIEdgeInsets(top: 8, left: 20, bottom: 240, right: 20)
+        view.textContainerInset = UIEdgeInsets(top: 8, left: 20, bottom: 32, right: 20)
         view.textContainer.lineFragmentPadding = 0
         view.showsVerticalScrollIndicator = true
         view.alwaysBounceVertical = true

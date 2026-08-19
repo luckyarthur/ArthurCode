@@ -30,6 +30,15 @@ enum EngineKind: String, CaseIterable, Identifiable, Codable {
         case .live: "Speak straight from the synthesiser. Instant start, no seeking."
         }
     }
+
+    /// The engine that can actually play this voice.
+    ///
+    /// A preference for `.prerendered` is not always grantable: Personal Voice
+    /// refuses to be written to a file. Resolving it here — once, in the type
+    /// that names the choice — keeps every caller from having to remember.
+    static func resolved(preference: EngineKind, for voice: AVSpeechSynthesisVoice) -> EngineKind {
+        voice.canPrerender ? preference : .live
+    }
 }
 
 /// What the reader needs from whatever is making sound. `ReaderController` talks
@@ -59,11 +68,13 @@ protocol SpeechEngine: AnyObject {
 enum SpeechError: LocalizedError {
     case renderFailed(String)
     case noVoice
+    case cannotPrerender
 
     var errorDescription: String? {
         switch self {
         case .renderFailed(let why): "Could not render audio: \(why)"
         case .noVoice: "No speech voice is available on this device."
+        case .cannotPrerender: "This voice cannot be recorded to a file, so it can only be played live."
         }
     }
 }
@@ -89,8 +100,11 @@ enum AudioSession {
 enum Speed {
     static let choices: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]
 
+    /// `%g` drops trailing zeros without rounding away significant ones —
+    /// `%.2g` turns 1.25 into "1.2" and 1.75 into "1.8", which are simply
+    /// different speeds from the ones the buttons set.
     static func label(_ rate: Float) -> String {
-        rate == rate.rounded() ? String(format: "%.0f×", rate) : String(format: "%.2g×", rate)
+        String(format: "%g×", rate)
     }
 
     /// Map a human multiplier onto `AVSpeechUtterance.rate`, whose 0…1 scale is

@@ -77,7 +77,12 @@ struct ReaderView: View {
                 )
                 .accessibilityLabel(document.title)
             }
-            .overlay(alignment: .bottom) {
+            // `safeAreaInset`, not `overlay`: an overlay sits *on top* of the
+            // text view, so its controls overlap each other's hit areas and the
+            // text scrolls underneath. As an inset the bar owns its own space,
+            // the text view is inset by exactly the bar's height, and every
+            // control is hit-testable where it is drawn.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 PlayerBar(controller: controller, showingVoices: $showingVoices)
             }
         }

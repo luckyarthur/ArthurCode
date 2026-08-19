@@ -26,6 +26,11 @@ final class ReaderController {
     /// 0…1 through the document — from the audio clock when there is one, from
     /// the word count when there isn't.
     private(set) var progress: Double = 0
+    /// The engine actually running, which is not always the one preferred.
+    private(set) var activeEngine: EngineKind = .prerendered
+    /// Set when the preference could not be granted, so the UI can say why the
+    /// scrubber is missing instead of looking broken.
+    private(set) var engineOverride: String?
 
     let document: Document
     private let settings: Settings
@@ -63,7 +68,12 @@ final class ReaderController {
             state = .failed(SpeechError.noVoice.localizedDescription)
             return
         }
-        let engine: any SpeechEngine = settings.engineKind == .live ? LiveEngine() : PrerenderedEngine()
+        let kind = EngineKind.resolved(preference: settings.engineKind, for: voice)
+        activeEngine = kind
+        engineOverride = kind == settings.engineKind
+            ? nil
+            : "\(voice.name) can't be recorded to a file, so it plays live."
+        let engine: any SpeechEngine = kind == .live ? LiveEngine() : PrerenderedEngine()
         self.engine = engine
         engine.onWordIndex = { [weak self] index in self?.handleWord(index) }
         engine.onFinish = { [weak self] in self?.handleFinish() }

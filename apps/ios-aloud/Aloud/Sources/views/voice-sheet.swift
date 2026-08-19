@@ -1,43 +1,49 @@
 import AVFoundation
 import SwiftUI
 
-/// Voice picker. Changing voice re-renders the document, so the cost is stated
-/// rather than discovered.
+/// Voice picker.
+///
+/// Two things are surfaced here that a cloud-voice app never has to think about,
+/// and that a local-only one lives or dies by: **Personal Voice**, which is the
+/// on-device answer to voice cloning, and **voice quality**, because iOS ships
+/// compact voices that sound synthetic enough to put people off the whole app
+/// while the good ones are a free download away.
 struct VoiceSheet: View {
     let controller: ReaderController
 
     @Environment(Settings.self) private var settings
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var personalVoice = PersonalVoiceAccess()
+    @State private var requesting = false
+
+    private var language: String? { controller.document.languageCode }
 
     private var languageName: String {
-        guard let code = controller.document.languageCode else { return "these" }
-        return Locale.current.localizedString(forLanguageCode: code) ?? code
+        guard let language else { return "these" }
+        return Locale.current.localizedString(forLanguageCode: language) ?? language
+    }
+
+    private var selected: String? {
+        settings.voiceIdentifier(forLanguage: language)
     }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(VoiceCatalog.groups(preferring: controller.document.languageCode)) { group in
+                personalVoiceSection
+
+                if VoiceCatalog.bestQuality(forLanguage: language)?.isCompact == true {
+                    qualitySection
+                }
+
+                ForEach(VoiceCatalog.groups(preferring: language)) { group in
                     Section(group.language) {
                         ForEach(group.voices, id: \.identifier) { voice in
-                            Button {
+                            VoiceRow(voice: voice, isSelected: voice.identifier == selected) {
                                 controller.changeVoice(to: voice.identifier)
                                 dismiss()
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(voice.name).foregroundStyle(Theme.text)
-                                        if let quality = voice.quality.label {
-                                            Text(quality)
-                                                .font(.caption2)
-                                                .foregroundStyle(Theme.accent)
-                                        }
-                                    }
-                                    Spacer()
-                                    if voice.identifier == settings.voiceIdentifier(forLanguage: controller.document.languageCode) {
-                                        Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                                    }
-                                }
                             }
                         }
                     }
@@ -53,15 +59,117 @@ struct VoiceSheet: View {
                     Button("Done") { dismiss() }.tint(Theme.accent)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                Text("Chosen per language, so this only applies to \(languageName) documents. More voices install under Settings → Accessibility → Spoken Content → Voices — Enhanced and Premium downloads sound markedly better than the compact ones built in.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textFaint)
-                    .multilineTextAlignment(.center)
-                    .padding(20)
-            }
         }
         .preferredColorScheme(.dark)
+        // Voices are banked and downloaded in Settings, so the catalogue can
+        // change while this sheet is open in the background.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { personalVoice.refresh() }
+        }
+    }
+
+    @ViewBuilder
+    private var personalVoiceSection: some View {
+        Section {
+            if personalVoice.state == .authorized {
+                ForEach(personalVoice.voices, id: \.identifier) { voice in
+                    VoiceRow(voice: voice, isSelected: voice.identifier == selected) {
+                        controller.changeVoice(to: voice.identifier)
+                        dismiss()
+                    }
+                }
+            } else if personalVoice.state.canRequest {
+                Button {
+                    requestPersonalVoice()
+                } label: {
+                    HStack {
+                        Label("Use my Personal Voice", systemImage: "waveform.badge.mic")
+                            .foregroundStyle(Theme.accent)
+                        Spacer()
+                        if requesting { ProgressView().tint(Theme.accent) }
+                    }
+                }
+                .disabled(requesting)
+            }
+        } header: {
+            Text("Your own voice")
+        } footer: {
+            Text(personalVoice.explanation)
+        }
+    }
+
+    /// The honest pitch for downloading a better voice. It only appears when the
+    /// language really has nothing but compact voices installed, so it is news
+    /// rather than nagging.
+    private var qualitySection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Only basic voices installed", systemImage: "speaker.wave.1")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                Text("The \(languageName) voices on this device are the compact ones iOS ships with. Enhanced and Premium voices are free downloads and sound dramatically better — get them in Settings → Accessibility → Spoken Content → Voices, then come back here.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textDim)
+                Button("Open Settings") {
+                    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                    UIApplication.shared.open(url)
+                }
+                .font(.caption.weight(.medium))
+                .tint(Theme.accent)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func requestPersonalVoice() {
+        requesting = true
+        Task {
+            await personalVoice.request()
+            requesting = false
+        }
+    }
+}
+
+private struct VoiceRow: View {
+    let voice: AVSpeechSynthesisVoice
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(voice.name).foregroundStyle(Theme.text)
+                    HStack(spacing: 6) {
+                        if voice.isPersonalVoice {
+                            Badge(text: "Personal")
+                            Text("live only — no scrubbing")
+                                .font(.caption2)
+                                .foregroundStyle(Theme.textFaint)
+                        } else if let quality = voice.quality.label {
+                            Badge(text: quality)
+                        }
+                    }
+                }
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                }
+            }
+        }
+    }
+}
+
+private struct Badge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.accent.opacity(0.18), in: Capsule())
+            .foregroundStyle(Theme.accent)
     }
 }
 
@@ -116,7 +224,14 @@ struct ReaderSettingsSheet: View {
                 } header: {
                     Text("Playback engine")
                 } footer: {
-                    Text("Rendered synthesises the whole document up front and keeps a table of speech marks, so the scrubber and tap-to-seek work. Live starts speaking immediately and can do neither.")
+                    // When the preference could not be granted, say so here
+                    // rather than letting the missing scrubber read as a bug.
+                    if let override = controller.engineOverride {
+                        Text("\(override) Your preference is kept for other voices.")
+                            .foregroundStyle(Theme.accent)
+                    } else {
+                        Text("Rendered synthesises the whole document up front and keeps a table of speech marks, so the scrubber and tap-to-seek work. Live starts speaking immediately and can do neither.")
+                    }
                 }
 
                 Section("Storage") {

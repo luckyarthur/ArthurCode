@@ -142,7 +142,10 @@ decision is why Speechify can offer 4.5× as a casual control.
 ## 4. What Aloud implements
 
 Aloud is a SwiftUI app (iOS 17+) that runs the whole pipeline **with no
-network and no account**. The substitution is at exactly one box in the diagram:
+network and no account**. That is a hard constraint, not an accident of scope:
+nothing in the speech path may acquire a server dependency. The only outbound
+connection in the app is `URLSession` in `text/article-extractor.swift`,
+fetching a page the user pasted. The substitution is at exactly one box in the diagram:
 where Speechify calls a cloud voice and receives audio plus marks, Aloud
 manufactures both locally.
 
@@ -192,6 +195,35 @@ which counts frames of the source file consumed — that number stays in 1× fil
 time whatever the time-pitch rate is, so it needs no rate compensation to line up
 with marks written at 1×.
 
+### Voice cloning, without a server
+
+The one feature on Speechify's list that genuinely needs a backend elsewhere is
+voice cloning. On iOS it does not: **Personal Voice** banks a model from
+recordings the user makes in Settings → Accessibility → Personal Voice, entirely
+on the device, and an app may ask to use it via
+`AVSpeechSynthesizer.requestPersonalVoiceAuthorization`. Authorised voices then
+appear in `speechVoices()` carrying the `.isPersonalVoice` trait.
+
+It comes with a restriction that lands squarely on this app's architecture:
+
+> **A Personal Voice cannot be written to a file.** `AVSpeechSynthesizer.write`
+> refuses it — "Cannot use AVSpeechSynthesizerBufferCallback with Personal
+> Voices, defaulting to output channel" — and speaks it aloud instead of
+> delivering buffers. Deliberately: a file would be a copy of someone's cloned
+> voice.
+
+So Personal Voice **cannot be pre-rendered**, and therefore cannot be scrubbed.
+That is not a bug to route around, it is a property of the voice, so it is
+modelled as one — `AVSpeechSynthesisVoice.canPrerender` — and resolved once, in
+`EngineKind.resolved(preference:for:)`. Selecting a Personal Voice silently
+falls back to the live engine, the reader explains why rather than letting the
+missing scrubber read as a fault, and the renderer refuses such a voice up front
+instead of awaiting buffers that will never arrive.
+
+This is the clearest vindication of having built two engines: the second one was
+not a demo device, it turned out to be the only way to play a whole class of
+voice.
+
 ### The rest of the pipeline
 
 - **Import** — paste, web link, PDF, photo. `ArticleExtractor` strips a page to
@@ -221,10 +253,14 @@ with marks written at 1×.
 Everything in this list is a *product* decision of Speechify's, not an
 architectural one, and none of it changes the pipeline above:
 
-- **Cloud voices** — 1,000+ voices in 60+ languages, and voice cloning. Aloud
-  uses whatever voices the device has. Adding a cloud engine is one more
+- **Cloud voices** — 1,000+ voices in 60+ languages. Aloud uses whatever voices
+  the device has, and says so: the voice picker names the quality tier and tells
+  the user when a language has nothing but the compact voices installed, since
+  the free Enhanced/Premium downloads are the single biggest quality win
+  available to a local-only app. Adding a cloud engine is one more
   `SpeechEngine`, and it is the *easier* implementation, because the API hands
   over the marks this app has to manufacture.
+- **Cloud voice cloning** — answered locally by Personal Voice, above.
 - **Cross-device library sync**, accounts, subscriptions.
 - **Streaming-while-rendering.** A real client plays the first paragraph from
   the live path while the rest renders behind it; Aloud renders the whole
@@ -240,3 +276,5 @@ architectural one, and none of it changes the pipeline above:
 - [Apple Newsroom — 2025 Apple Design Award winners](https://www.apple.com/newsroom/2025/06/apple-unveils-winners-and-finalists-of-the-2025-apple-design-awards/)
 - [Apple Developer — how Speechify is evolving into a hands-free AI assistant](https://developer.apple.com/news/?id=xjifig9f)
 - [Speechify on the App Store](https://apps.apple.com/us/app/speechify-voice-ai-assistant/id1209815023)
+- [WWDC23 — Extend Speech Synthesis with personal and custom voices](https://developer.apple.com/videos/play/wwdc2023/10033/)
+- [`PersonalVoiceAuthorizationStatus`](https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer/personalvoiceauthorizationstatus-swift.enum)

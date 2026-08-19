@@ -10,6 +10,7 @@ struct PlayerBar: View {
     @Binding var showingVoices: Bool
 
     @State private var scrubbing: Double?
+    @State private var showingSpeed = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -24,21 +25,11 @@ struct PlayerBar: View {
         .padding(.horizontal, 20)
         .padding(.top, 20)
         .padding(.bottom, 8)
-        .background {
-            // A short fade into solid, rather than one long gradient: the
-            // controls have to sit on an opaque ground or the text scrolling
-            // underneath reads straight through them.
-            VStack(spacing: 0) {
-                LinearGradient(
-                    colors: [Theme.background.opacity(0), Theme.background],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 34)
-                Theme.background
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
+        .background(Theme.background)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Theme.separator)
+                .frame(height: 1)
         }
     }
 
@@ -57,6 +48,8 @@ struct PlayerBar: View {
                 }
             )
             .tint(Theme.accent)
+            .frame(height: 28)
+            .contentShape(Rectangle())
 
             HStack {
                 Text(time(controller.duration * (scrubbing ?? controller.progress)))
@@ -84,7 +77,7 @@ struct PlayerBar: View {
             HStack {
                 Text("\(Int(controller.progress * 100))% read")
                 Spacer()
-                Text("live · no seeking")
+                Text(controller.engineOverride == nil ? "live · no seeking" : "Personal Voice · no seeking")
             }
             .font(.caption2)
             .foregroundStyle(Theme.textFaint)
@@ -117,20 +110,14 @@ struct PlayerBar: View {
 
     private var pills: some View {
         HStack(spacing: 10) {
-            Menu {
-                ForEach(Speed.choices, id: \.self) { rate in
-                    Button {
-                        controller.setRate(rate)
-                    } label: {
-                        if rate == controller.rate {
-                            Label(Speed.label(rate), systemImage: "checkmark")
-                        } else {
-                            Text(Speed.label(rate))
-                        }
-                    }
-                }
-            } label: {
+            // A sheet rather than a `Menu`: twelve speeds is too many for a
+            // menu to show at a glance, and a grid lets 1x and 2x be hit
+            // without reading the list.
+            Button { showingSpeed = true } label: {
                 pill(Speed.label(controller.rate), systemImage: "gauge.with.dots.needle.67percent")
+            }
+            .sheet(isPresented: $showingSpeed) {
+                SpeedSheet(controller: controller)
             }
 
             Button { showingVoices = true } label: {
@@ -149,6 +136,7 @@ struct PlayerBar: View {
         .padding(.vertical, 8)
         .background(Theme.surfaceRaised, in: Capsule())
         .foregroundStyle(Theme.text)
+        .contentShape(Capsule())
     }
 
     private func time(_ seconds: TimeInterval) -> String {

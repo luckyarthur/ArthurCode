@@ -44,6 +44,11 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         to url: URL,
         progress: @escaping (Double) -> Void
     ) async throws -> SpeechTimeline {
+        // `write` does not fail loudly on a Personal Voice — it speaks the text
+        // out of the earpiece and delivers no buffers, which would leave this
+        // awaiting a continuation that never resumes. Refuse up front.
+        guard voice.canPrerender else { throw SpeechError.cannotPrerender }
+
         cancelled = false
         framesWritten = 0
         sampleRate = 0
