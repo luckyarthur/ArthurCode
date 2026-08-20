@@ -4,11 +4,20 @@ import Foundation
 /// Turns a document into an audio file plus the speech marks that index it.
 ///
 /// This is the local stand-in for what a cloud TTS API returns from one call:
-/// audio, and a table saying when each word happens inside it. The trick that
-/// makes it possible offline is that `AVSpeechSynthesizer.write` delivers PCM
-/// buffers and `willSpeakRangeOfSpeechString` callbacks *interleaved on the same
-/// queue* — so the count of frames handed over so far is the audio timestamp of
-/// the word being announced.
+/// audio, and a table saying when each word happens inside it.
+///
+/// Two mechanisms produce the table, in order of preference:
+///
+/// 1. **`willSpeak marker:`** (iOS 17+) hands over an `AVSpeechSynthesisMarker`
+///    carrying a text range *and* a `byteSampleOffset` into the audio being
+///    written — precisely the pair a cloud API returns. Exact, so it wins.
+/// 2. **`willSpeakRangeOfSpeechString`** + a running frame count, for iOS 16 and
+///    for voices that announce ranges but emit no markers. Measured against (1)
+///    it is accurate to roughly ±12 ms, which is why it served before.
+///
+/// The `toMarkerCallback:` overload of `write` looks like the intended route and
+/// is not: it never fires for Apple's built-in voices (verified silent on both
+/// iOS 18.2 and macOS 15). Markers reach us through the delegate instead.
 ///
 /// Everything is rendered at `AVSpeechUtteranceDefaultSpeechRate`, i.e. the timeline
 /// is always in 1× time. Speed is a playback concern (`AVAudioUnitTimePitch`),
@@ -20,9 +29,20 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
     private var audioFile: AVAudioFile?
     private var framesWritten: Int64 = 0
     private var sampleRate: Double = 0
-    /// (absolute UTF-16 offset, seconds into the audio) as announced.
-    private var rawMarks: [(location: Int, time: Double)] = []
+    private var bytesPerFrame: Double = 0
+
+    /// Marks from `willSpeak marker:` — the synthesiser's own byte offset into
+    /// the audio it is producing. Exact, and the preferred source.
+    /// Byte offsets restart at zero for every `write`, so each is banked against
+    /// the frame count at the start of its chunk.
+    private var byteMarks: [(location: Int, byteOffset: Int, chunkBaseFrames: Int64)] = []
+    /// Marks from `willSpeakRangeOfSpeechString`, timed by counting frames
+    /// handed over so far. Accurate to about ±12 ms — the fallback for iOS 16
+    /// and for any voice that announces ranges but not markers.
+    private var frameMarks: [(location: Int, time: Double)] = []
+
     private var utteranceBase = 0
+    private var chunkBaseFrames: Int64 = 0
     private var continuation: CheckedContinuation<Void, Error>?
     private var cancelled = false
 
@@ -52,7 +72,9 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         cancelled = false
         framesWritten = 0
         sampleRate = 0
-        rawMarks = []
+        bytesPerFrame = 0
+        byteMarks = []
+        frameMarks = []
         audioFile = nil
         try? FileManager.default.removeItem(at: url)
 
@@ -70,7 +92,7 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
             throw SpeechError.renderFailed("the synthesiser produced no audio")
         }
         let duration = Double(framesWritten) / sampleRate
-        return Self.timeline(text: document.text, marks: rawMarks, duration: duration)
+        return Self.timeline(text: document.text, marks: resolvedMarks(), duration: duration)
     }
 
     private func speak(_ text: String, base: Int, voice: AVSpeechSynthesisVoice, to url: URL) async throws {
@@ -78,6 +100,7 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         utteranceBase = base
+        chunkBaseFrames = framesWritten
 
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             continuation = cont
@@ -100,6 +123,7 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         do {
             if audioFile == nil {
                 sampleRate = pcm.format.sampleRate
+                bytesPerFrame = Double(pcm.format.streamDescription.pointee.mBytesPerFrame)
                 audioFile = try AVAudioFile(forWriting: url, settings: Self.encodingSettings(for: pcm.format))
             }
             try audioFile?.write(from: pcm)
@@ -115,6 +139,30 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         if let error { cont.resume(throwing: error) } else { cont.resume() }
     }
 
+    /// The synthesiser telling us exactly where in its own audio a word begins.
+    ///
+    /// This is the real speech-mark source. Note it arrives through the
+    /// *delegate* even while rendering — the `toMarkerCallback:` parameter of
+    /// `write` never fires for Apple's built-in voices (verified empty on
+    /// iOS 18.2 and macOS 15), so that overload is not the way in.
+    @available(iOS 17.0, *)
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer,
+        willSpeak marker: AVSpeechSynthesisMarker,
+        utterance: AVSpeechUtterance
+    ) {
+        MainActor.assumeIsolated {
+            guard marker.mark == .word else { return }  // no sentence marks are emitted
+            byteMarks.append((
+                location: utteranceBase + marker.textRange.location,
+                byteOffset: marker.byteSampleOffset,
+                chunkBaseFrames: chunkBaseFrames
+            ))
+        }
+    }
+
+    /// The pre-iOS-17 route: no audio offset is offered, so the count of frames
+    /// handed over by the time the announcement arrives stands in for one.
     nonisolated func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         willSpeakRangeOfSpeechString characterRange: NSRange,
@@ -123,8 +171,26 @@ final class SpeechRenderer: NSObject, AVSpeechSynthesizerDelegate {
         MainActor.assumeIsolated {
             guard sampleRate > 0 || framesWritten == 0 else { return }
             let time = sampleRate > 0 ? Double(framesWritten) / sampleRate : 0
-            rawMarks.append((location: utteranceBase + characterRange.location, time: time))
+            frameMarks.append((location: utteranceBase + characterRange.location, time: time))
         }
+    }
+
+    /// Prefer the byte-exact marks; fall back to frame counting if the
+    /// synthesiser gave us none, or gave us something that cannot be true.
+    private func resolvedMarks() -> [(location: Int, time: Double)] {
+        guard sampleRate > 0, bytesPerFrame > 0, !byteMarks.isEmpty else { return frameMarks }
+
+        let converted = byteMarks.map { mark in
+            (
+                location: mark.location,
+                time: Double(mark.chunkBaseFrames) / sampleRate
+                    + Double(mark.byteOffset) / bytesPerFrame / sampleRate
+            )
+        }
+        let duration = Double(framesWritten) / sampleRate
+        let sane = converted.allSatisfy { $0.time >= 0 && $0.time <= duration + 0.5 }
+            && zip(converted, converted.dropFirst()).allSatisfy { $0.time <= $1.time + 0.001 }
+        return sane ? converted : frameMarks
     }
 
     /// Write AAC, not the raw float PCM the synthesiser hands over.
