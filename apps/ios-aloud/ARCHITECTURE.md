@@ -152,18 +152,37 @@ manufactures both locally.
 ### Generating speech marks offline
 
 `AVSpeechSynthesizer.write(_:toBufferCallback:)` hands over PCM buffers instead
-of playing them, and `willSpeakRangeOfSpeechString` still fires as it goes —
-**interleaved with the buffers, on the same queue**. So the count of audio frames
-delivered so far *is* the timestamp of the word being announced. That is the
-whole of `speech/speech-renderer.swift`, and it produces the same artefact the
-API returns.
+of playing them, and the synthesiser announces each word as it goes. Pairing the
+two gives the same artefact the API returns. That is the whole of
+`speech/speech-renderer.swift`, which takes the announcement from whichever of
+two sources is available:
+
+1. **`willSpeak(marker:)`** (iOS 17+) delivers an `AVSpeechSynthesisMarker`
+   carrying a text range *and* a `byteSampleOffset` into the audio being written —
+   exactly the pair a cloud API returns. Exact, so it wins.
+2. **`willSpeakRangeOfSpeechString`** plus a running frame count, for iOS 16 and
+   for voices that announce ranges but emit no markers. Its callbacks interleave
+   with the buffers on the same queue, so the frames handed over so far stand in
+   for a timestamp. Measured against (1), accurate to about ±12 ms.
+
+Two things here are not what the headers imply, both established by probe rather
+than by reading:
+
+- The `toMarkerCallback:` overload of `write` looks like the intended route and
+  **never fires for Apple's built-in voices** — verified silent on iOS 18.2 and
+  macOS 15, with and without SSML. Markers reach the app through the delegate.
+- Only `.word` marks are emitted, never `.sentence`, so sentence ranges still
+  come from `NLTokenizer`.
+
+`byteSampleOffset` restarts at zero on every `write` call, so each mark is banked
+against the frame count at the start of its chunk.
 
 Measured on the bundled 261-word sample (`Karen`, iPhone 16 Plus simulator):
 
 | | |
 |---|---|
 | Render time | ~4 s for 1:20 of audio |
-| Marks recovered | one per spoken token, monotonic |
+| Marks recovered | one per spoken token, monotonic, byte-exact |
 | Last word starts at | 4.006 s of 4.505 s (in the probe passage — the documented trailing silence, exactly as Speechify warns) |
 | Cache size | 557 KB AAC — the raw float PCM the synthesiser emits would be 7.1 MB |
 
@@ -268,6 +287,13 @@ architectural one, and none of it changes the pipeline above:
   engines already implement one protocol.
 - **EPUB, Google Docs, email ingest**, and the AI layer (summarise, chat, voice
   notes) that Speechify has grown on top of the reader.
+
+## See also
+
+- **[`docs/ios-speech/`](../../docs/ios-speech/README.md)** — the iOS speech stack API by
+  API, and the thirteen-step build order, both with code. Start there to build one of
+  these; this document is the architecture analysis that explains *why* it is shaped
+  this way.
 
 ## Sources
 
