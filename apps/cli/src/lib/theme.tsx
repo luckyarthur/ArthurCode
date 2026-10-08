@@ -27,7 +27,10 @@ export interface Theme {
 
   // Modal surfaces.
   surface: string; // a dialog panel's background
-  scrim: string; // the dimmed backdrop drawn behind a modal
+  // The dimmed backdrop drawn behind a modal. Translucency goes in the hex as
+  // #rrggbbaa: OpenTUI parses hex and CSS colour names only, and an rgba(...)
+  // string silently renders as opaque magenta.
+  scrim: string;
 }
 
 // The theme used unless another is selected. Additional themes are extra
@@ -39,7 +42,7 @@ export const defaultTheme: Theme = {
   selectionBackground: "cyan",
   selectionForeground: "black",
   surface: "#1e1e2e",
-  scrim: "rgba(0,0,0,0.6)",
+  scrim: "#00000099",
 };
 
 // An alternative palette: the full Catppuccin Mocha set. The default theme
@@ -55,7 +58,7 @@ export const catppuccinMochaTheme: Theme = {
   selectionBackground: "#89dceb", // sky
   selectionForeground: "#181825", // mantle — dark text on the bright fill
   surface: "#181825", // mantle — a shade below the base for the dialog panel
-  scrim: "rgba(0,0,0,0.6)",
+  scrim: "#00000099",
 };
 
 // Every theme we ship, keyed by name. Add a palette here and it becomes
