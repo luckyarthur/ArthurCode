@@ -5,24 +5,16 @@ import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 import { RouterProvider } from "react-router";
 import { router } from "./router";
-import { LayerProvider } from "./lib/layers";
-import { ThemeProvider } from "./lib/theme";
-import { ToastProvider } from "./components/toast";
 
+// Providers live in RootLayout (layouts/root-layout.tsx), the layout route, so
+// this file only boots the renderer and mounts the router.
+//
 // exitOnCtrlC: false — the LayerProvider owns Ctrl+C routing (clear input / close
 // the top layer / quit only when nothing claims it). If OpenTUI kept its default
 // it would tear down the renderer before our provider ever saw the key.
 // targetFps: 60 — smoother scrolling and typing than OpenTUI's default rate.
 const renderer = await createCliRenderer({ exitOnCtrlC: false, targetFps: 60 });
-createRoot(renderer).render(
-  <ThemeProvider>
-    <ToastProvider>
-      <LayerProvider>
-        <RouterProvider router={router} />
-      </LayerProvider>
-    </ToastProvider>
-  </ThemeProvider>,
-);
+createRoot(renderer).render(<RouterProvider router={router} />);
 
 // OpenTUI puts the terminal into raw mode with mouse tracking enabled. It
 // restores that on Ctrl-C and on its exit signals (SIGINT/SIGTERM/…) by calling

@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { prisma } from '@arthurcode/database'
+import { prisma } from '@arthurcode/database/client'
 
 // Is the database reachable? A trivial `SELECT 1` round-trips the connection
 // without touching any table. Swallow the error and report it as a boolean —

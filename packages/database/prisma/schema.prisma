@@ -25,6 +25,9 @@ model Session {
   // session read/write is scoped to it, so a user only ever sees their own.
   userId    String
   title     String?
+  // The directory the CLI was launched from when the session started — the
+  // agent's workspace root, so a session list can say which project it was in.
+  cwd       String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   messages  Message[]

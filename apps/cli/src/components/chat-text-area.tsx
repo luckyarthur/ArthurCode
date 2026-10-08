@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { TextAttributes, type TextareaRenderable } from "@opentui/core";
+import { useKeyboard } from "@opentui/react";
 import { Border } from "./border";
 import { Popover } from "./popover";
 import { useCommandPopover } from "../lib/use-command-popover";
@@ -24,6 +25,8 @@ interface ChatTextAreaProps {
   // The active mode, shown in the footer. It decides which tools the agent has,
   // so it belongs on screen — "plan" looks like a broken build otherwise.
   modeId?: string;
+  // Called on Tab, to switch to the next mode. Omit it and Tab does nothing.
+  onCycleMode?: () => void;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -33,6 +36,7 @@ export function ChatTextArea({
   onCommand,
   modelId,
   modeId,
+  onCycleMode,
   placeholder = "Ask anything…",
   disabled,
 }: ChatTextAreaProps) {
@@ -78,6 +82,17 @@ export function ChatTextArea({
       ? `${model.label} · ${providerLabel}`
       : model.label
     : undefined;
+
+  // Tab switches mode — while this input owns the keyboard and no popover is
+  // open (Tab means nothing to a popover, but it shouldn't act from behind one).
+  // preventDefault keeps the textarea from inserting a tab character.
+  useKeyboard((key) => {
+    if (!onCycleMode || !isTop || key.name !== "tab") return;
+    if (key.shift || key.ctrl || key.meta) return;
+    if (popover.visible || fileMention.open) return;
+    key.preventDefault();
+    onCycleMode();
+  });
 
   // The text area is a keyboard layer. Ctrl+C / Escape route through it: a
   // visible popover (even an empty one) closes first; otherwise Ctrl+C clears non-empty input, or — when the

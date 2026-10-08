@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
+import { z } from "zod";
 import { client } from "../lib/client";
 import { useTheme } from "../lib/theme";
 
@@ -7,28 +8,40 @@ import { useTheme } from "../lib/theme";
 // of flashing "offline" on startup); "offline" when /health can't be reached at
 // all; otherwise the server is up and we also carry whether its database is
 // reachable — the server can be up while the DB is down, which is exactly the
-// case that makes POST /sessions fail.
+// case that makes POST /sessions fail. "unknown" is a server that answered but
+// not with a health report (an error status, or an unexpected body).
 type Health =
   | { state: "checking" }
   | { state: "offline" }
-  | { state: "online"; database: "up" | "down" };
+  | { state: "online"; database: "up" | "down" | "unknown" };
+
+// What GET /health reports — validated, not trusted, like any response.
+const healthSchema = z.object({ database: z.enum(["up", "down"]) });
 
 export function ServerStatus() {
   const [health, setHealth] = useState<Health>({ state: "checking" });
   const theme = useTheme();
 
   useEffect(() => {
-    const check = () =>
-      client.health
-        .$get()
-        .then((res) => res.json())
-        .then((data) =>
-          setHealth({ state: "online", database: data.database }),
-        )
-        .catch(() => setHealth({ state: "offline" }));
+    async function check() {
+      try {
+        const res = await client.health.$get();
+        const parsed = res.ok
+          ? healthSchema.safeParse(await res.json())
+          : undefined;
+        setHealth({
+          state: "online",
+          database: parsed?.success ? parsed.data.database : "unknown",
+        });
+      } catch {
+        setHealth({ state: "offline" });
+      }
+    }
 
     check();
-    const id = setInterval(check, 3000);
+    const id = setInterval(() => {
+      check();
+    }, 3000);
     return () => clearInterval(id);
   }, []);
 

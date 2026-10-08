@@ -3,6 +3,7 @@ import { createCreditCheckout, getCreditBalance } from '@arthurcode/payments'
 import { requireAuth, type AuthEnv } from '../../auth'
 import { zValidator } from '@hono/zod-validator'
 import { checkoutSchema } from './schema'
+import { rejectInvalid } from '../../validation'
 
 // Billing lives on the server because @arthurcode/payments talks to Polar with
 // an organization access token — the CLI must never hold that. The CLI reaches
@@ -15,7 +16,7 @@ export const billing = new Hono<AuthEnv>()
   .use('*', requireAuth)
   // POST /api/billing/checkout — start a purchase, returning the hosted Polar
   // checkout URL for the client to open in a browser.
-  .post('/checkout', zValidator('json', checkoutSchema), async (c) => {
+  .post('/checkout', zValidator('json', checkoutSchema, rejectInvalid), async (c) => {
     const { successUrl } = c.req.valid('json')
     const checkout = await createCreditCheckout({
       userId: c.get('userId'),

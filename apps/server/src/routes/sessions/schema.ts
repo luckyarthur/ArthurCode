@@ -2,33 +2,44 @@ import { z } from 'zod'
 import { safeValidateUIMessages } from 'ai'
 import { models, type ModelId } from '@arthurcode/ai/models'
 import { modes, type ModeId } from '@arthurcode/ai/modes'
+import { sessionTitle } from '@arthurcode/shared'
 
-// A literal union of every id in the flat model registry (@arthurcode/ai/models),
-// built from `models` so it can never drift from what's actually registered.
-// Validating here means an unknown model is rejected at the edge with a 400 and
-// a list of what's valid, instead of throwing from resolveModel() deep inside the
-// handler — after the ownership check and mid-stream setup.
+// Every id in the flat model registry (@arthurcode/ai/models), as an enum built
+// from `models` so it can never drift from what's actually registered.
+// Validating here means an unknown model is rejected at the edge with a 400 that
+// lists what's valid ("Invalid option: expected one of …"), instead of throwing
+// from resolveModel() deep inside the handler — after the ownership check and
+// mid-stream setup. z.enum rather than a union of literals: same inferred type,
+// but its error names the valid options, where a union's just says "Invalid
+// input".
 //
-// The assertion only fixes the *arity* z.union requires (a non-empty tuple); the
-// registry is non-empty by construction, and every element is still a real
-// literal schema — nothing about the runtime values is being asserted away.
-const modelIdLiterals = models.map((model) => z.literal(model.id)) as [
-  z.ZodLiteral<ModelId>,
-  ...z.ZodLiteral<ModelId>[],
-]
+// The assertion only fixes the *arity* z.enum requires (a non-empty tuple); the
+// registry is non-empty by construction, and every element is still a real id —
+// nothing about the runtime values is being asserted away.
+const modelIds = models.map((model) => model.id) as [ModelId, ...ModelId[]]
 
-export const codingAgentModelIdSchema = z.union(modelIdLiterals)
+export const codingAgentModelIdSchema = z.enum(modelIds)
 
-// Same shape for modes: a literal union built from the registry, so an unknown
-// mode is a 400 rather than something the agent has to interpret. Mode decides
-// which tools the turn gets, so this is a capability boundary — worth rejecting
-// at the edge rather than defaulting silently.
-const modeIdLiterals = modes.map((mode) => z.literal(mode.id)) as [
-  z.ZodLiteral<ModeId>,
-  ...z.ZodLiteral<ModeId>[],
-]
+// Same shape for modes: an enum built from the registry, so an unknown mode is a
+// 400 rather than something the agent has to interpret. Mode decides which tools
+// the turn gets, so this is a capability boundary — worth rejecting at the edge
+// rather than defaulting silently.
+const modeIds = modes.map((mode) => mode.id) as [ModeId, ...ModeId[]]
 
-export const codingAgentModeIdSchema = z.union(modeIdLiterals)
+export const codingAgentModeIdSchema = z.enum(modeIds)
+
+// `POST /sessions` body. The title is cut server-side with the same rule the
+// CLI uses (sessionTitle, in @arthurcode/shared), so a client can't store an
+// over-long or untrimmed one; the raw bound just caps what we'll read. `cwd` is
+// the directory the CLI was launched in — the agent's workspace for the session.
+export const createSessionSchema = z.object({
+  title: z
+    .string()
+    .max(10_000)
+    .transform(sessionTitle)
+    .pipe(z.string().min(1, 'title is empty')),
+  cwd: z.string().max(4096).optional(),
+})
 
 // The session id is minted by `POST /sessions` and lives in the URL from then
 // on, so the path param is the single source of truth for which session a turn

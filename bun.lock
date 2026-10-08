@@ -13,7 +13,7 @@
       "name": "@arthurcode/cli",
       "version": "0.1.0",
       "bin": {
-        "arthurcode": "src/index.tsx",
+        "arthurcode": "./dist/index.js",
       },
       "dependencies": {
         "@ai-sdk/react": "^3.0.195",
@@ -22,6 +22,7 @@
         "@opentui/core": "^0.2.15",
         "@opentui/react": "^0.2.15",
         "ai": "^6.0.191",
+        "cli-spinners": "^3.4.0",
         "hono": "^4.12.21",
         "openid-client": "^6.8.4",
         "react": "^19.2.6",
@@ -40,6 +41,7 @@
         "@arthurcode/ai": "workspace:*",
         "@arthurcode/database": "workspace:*",
         "@arthurcode/payments": "workspace:*",
+        "@arthurcode/shared": "workspace:*",
         "@hono/zod-validator": "^0.8.0",
         "ai": "^6.0.191",
         "hono": "^4.12.21",
@@ -230,6 +232,8 @@
     "chart.js": ["chart.js@4.5.1", "", { "dependencies": { "@kurkle/color": "^0.3.0" } }, "sha512-GIjfiT9dbmHRiYi6Nl2yFCq7kkwdkp1W/lp2J99rX0yo9tgJGn3lKQATztIjb5tVtevcBtIdICNWqlq5+E8/Pw=="],
 
     "chokidar": ["chokidar@5.0.0", "", { "dependencies": { "readdirp": "^5.0.0" } }, "sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw=="],
+
+    "cli-spinners": ["cli-spinners@3.4.0", "", {}, "sha512-bXfOC4QcT1tKXGorxL3wbJm6XJPDqEnij2gQ2m7ESQuE+/z9YFIWnl/5RpTiKWbMq3EVKR4fRLJGn6DVfu0mpw=="],
 
     "confbox": ["confbox@0.2.4", "", {}, "sha512-ysOGlgTFbN2/Y6Cg3Iye8YKulHw+R2fNXHrgSmXISQdMnomY6eNDprVdW9R5xBguEqI954+S6709UyiO7B+6OQ=="],
 

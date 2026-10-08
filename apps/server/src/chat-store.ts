@@ -1,4 +1,5 @@
-import { prisma, Prisma } from '@arthurcode/database'
+import { Prisma } from '@arthurcode/database'
+import { prisma } from '@arthurcode/database/client'
 import type { UIMessage } from 'ai'
 
 // Single owner of chat persistence (mirrors usage-log.ts). The /chat route

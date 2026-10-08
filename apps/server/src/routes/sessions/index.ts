@@ -1,13 +1,19 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { convertToModelMessages } from 'ai'
-import { prisma } from '@arthurcode/database'
+import { prisma } from '@arthurcode/database/client'
 import { DEFAULT_MODEL_ID, estimateRequestCredits } from '@arthurcode/ai/models'
+import { DEFAULT_MODE_ID } from '@arthurcode/ai/modes'
 import { chatAgent } from '../../agent'
 import { persistChat } from '../../chat-store'
 import { requireAuth, type AuthEnv } from '../../auth'
 import { creditsMiddleware } from '../../credits'
-import { sessionParamSchema, sendMessagesSchema } from './schema'
+import { rejectInvalid } from '../../validation'
+import {
+  createSessionSchema,
+  sessionParamSchema,
+  sendMessagesSchema,
+} from './schema'
 
 // A route group is a self-contained Hono sub-app, mounted at `/sessions` in
 // `app.ts`, so paths here are relative to that mount. Keep handlers chained off
@@ -24,11 +30,12 @@ export const sessions = new Hono<AuthEnv>()
   // authoritative for id generation: create the row up front (id via
   // @default(uuid())) and hand the id back so the CLI can navigate to
   // /sessions/:id. The turn's messages are persisted later by POST /:id/messages.
-  .post('/', async (c) => {
+  .post('/', zValidator('json', createSessionSchema, rejectInvalid), async (c) => {
+    const { title, cwd } = c.req.valid('json')
     const session = await prisma.session.create({
-      data: { userId: c.get('userId') },
+      data: { userId: c.get('userId'), title, cwd },
     })
-    return c.json({ id: session.id })
+    return c.json({ id: session.id }, 201)
   })
   // GET /sessions — list the caller's saved sessions, most-recently-active
   // first. Only the fields a list view needs; dates as ISO strings so they
@@ -52,7 +59,7 @@ export const sessions = new Hono<AuthEnv>()
   // its input and output (parts are stored whole). Scoped like the POST below:
   // an unknown or someone else's id is a 404. Parts go out as stored JSON; the
   // CLI validates them as UIMessages before rendering.
-  .get('/:id/messages', zValidator('param', sessionParamSchema), async (c) => {
+  .get('/:id/messages', zValidator('param', sessionParamSchema, rejectInvalid), async (c) => {
     const { id } = c.req.valid('param')
     const session = await prisma.session.findFirst({
       where: { id, userId: c.get('userId') },
@@ -71,8 +78,8 @@ export const sessions = new Hono<AuthEnv>()
   // `json` validators gives the handler a typed id and a typed UIMessage[].
   .post(
     '/:id/messages',
-    zValidator('param', sessionParamSchema),
-    zValidator('json', sendMessagesSchema),
+    zValidator('param', sessionParamSchema, rejectInvalid),
+    zValidator('json', sendMessagesSchema, rejectInvalid),
     // What a request costs depends on the model, so this gate sits *after* the
     // body validator and reads the (already validated) model id. Still before
     // any real work: a caller who can't cover a typical request on that model
@@ -106,7 +113,8 @@ export const sessions = new Hono<AuthEnv>()
       // streamed response. Tools have no `execute`, so each call streams to the
       // CLI for client-side execution exactly as before. The userId scopes the
       // usage audit this turn records.
-      const result = await chatAgent(userId, modelId ?? DEFAULT_MODEL_ID, modeId).stream({
+      const turnModelId = modelId ?? DEFAULT_MODEL_ID
+      const result = await chatAgent(userId, turnModelId, modeId).stream({
         messages: await convertToModelMessages(messages),
       })
       return result.toUIMessageStreamResponse({
@@ -117,6 +125,15 @@ export const sessions = new Hono<AuthEnv>()
         // which is what lets the next turn's createMany skip it as a duplicate.
         originalMessages: messages,
         generateMessageId: () => crypto.randomUUID(),
+        // Stamp the assistant message with the model and mode that produced it,
+        // on the stream's start event. It's stored with the message (persistChat
+        // keeps metadata), so the CLI can name both under each reply — in a live
+        // turn and in a session reopened later, even after /model or /mode has
+        // changed.
+        messageMetadata: ({ part }) =>
+          part.type === 'start'
+            ? { modelId: turnModelId, modeId: modeId ?? DEFAULT_MODE_ID }
+            : undefined,
         onFinish: ({ messages }) => {
           persistChat({ sessionId, userId, messages })
         },

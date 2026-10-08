@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_MODEL_ID } from "@arthurcode/ai/models";
-import { DEFAULT_MODE_ID } from "@arthurcode/ai/modes";
+import { DEFAULT_MODE_ID, modes } from "@arthurcode/ai/modes";
 
 // Per-session chat settings that outlive any one screen — currently just which
 // model a turn runs on. Held here (not in a screen) so the /model dialog, the
@@ -30,6 +30,8 @@ export interface ChatConfigValue {
   modeId: string;
   setModeId: (modeId: string) => void;
   getModeId: () => string;
+  // Step to the next mode in the registry, wrapping — what Tab does in the input.
+  cycleMode: () => void;
   // Current model id, read through a ref — never stale, safe inside callbacks
   // that were created on an earlier render.
   getModelId: () => string;
@@ -73,10 +75,23 @@ export function ChatConfigProvider({
     setModeIdState(next);
   }, []);
   const getModeId = useCallback(() => modeIdRef.current, []);
+  const cycleMode = useCallback(() => {
+    const at = modes.findIndex((mode) => mode.id === modeIdRef.current);
+    const next = modes[(at + 1) % modes.length];
+    if (next) setModeId(next.id);
+  }, [setModeId]);
 
   const value = useMemo<ChatConfigValue>(
-    () => ({ modelId, setModelId, getModelId, modeId, setModeId, getModeId }),
-    [modelId, setModelId, getModelId, modeId, setModeId, getModeId],
+    () => ({
+      modelId,
+      setModelId,
+      getModelId,
+      modeId,
+      setModeId,
+      getModeId,
+      cycleMode,
+    }),
+    [modelId, setModelId, getModelId, modeId, setModeId, getModeId, cycleMode],
   );
 
   return (

@@ -1,22 +1,34 @@
 import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router";
-import { TextAttributes } from "@opentui/core";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { z } from "zod";
-import { safeValidateUIMessages } from "ai";
+import { isTextUIPart, safeValidateUIMessages, type UIMessage } from "ai";
 import { useChatAgent } from "@arthurcode/ai/react";
 import { useChatConfig } from "../lib/chat-config";
 import { isOutOfCreditsError } from "../lib/billing";
 import { useToast } from "../components/toast";
 import { client } from "../lib/client";
-import { ScreenShell } from "../components/screen-shell";
-import { ChatMessage } from "../components/chat-message";
-import { ChatTextArea } from "../components/chat-text-area";
-import { TokenUsage } from "../components/token-usage";
-import { useRunCommand } from "../lib/commands";
+import { getErrorMessage } from "../lib/http-errors";
+import { SessionShell } from "../components/session-shell";
+import {
+  BotMessage,
+  ErrorMessage,
+  UserMessage,
+} from "../components/messages";
 import { getAccessToken } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 
-const chatStateSchema = z.object({ input: z.string() });
+// The first message, handed over by /sessions/new once it has created the
+// session. Absent when the session was reopened from /sessions instead.
+const chatStateSchema = z.object({ message: z.string() });
+
+// A user message's text. They only ever carry text parts, but read them as
+// parts rather than assuming the shape.
+function textOf(message: UIMessage): string {
+  return message.parts
+    .filter(isTextUIPart)
+    .map((part) => part.text)
+    .join("");
+}
 
 export function Chat() {
   // The session id is the /sessions/:id route param, minted by the server when
@@ -32,13 +44,13 @@ export function Chat() {
 }
 
 function SessionChat({ sessionId }: { sessionId: string }) {
-  const theme = useTheme();
   const parsed = chatStateSchema.safeParse(useLocation().state);
-  const initialInput = parsed.success ? parsed.data.input : "";
-  // `modelId` for display (re-renders the footer when /model switches it);
-  // `getModelId` for the transport, which must not capture a stale value.
-  const { modelId, modeId, getModelId, getModeId } = useChatConfig();
+  const initialInput = parsed.success ? parsed.data.message : "";
+  // Read through refs for the transport, which must not capture a stale value;
+  // SessionShell reads the reactive values for the footer itself.
+  const { getModelId, getModeId } = useChatConfig();
   const toast = useToast();
+  const navigate = useNavigate();
 
   // The chat hook — transport wiring plus the client-side tool loop — lives in
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
@@ -72,13 +84,19 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     },
   });
 
-  const runCommand = useRunCommand();
-
   // A session opened from Home arrives with the first prompt in router state and
   // has no history. One reopened from /sessions arrives with neither, so load
   // what was saved — every message, reasoning step, and tool call — before
   // taking input, or a reply sent mid-load would be overwritten by the history.
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialInput));
+
+  // A session that can't be opened — gone, someone else's, unreadable, or the
+  // server is down — leaves a dead screen that would only fail again on send.
+  // Say why and go back to Home, replacing this entry.
+  function abandon(reason: string) {
+    toast.error(reason);
+    navigate("/", { replace: true });
+  }
 
   async function loadHistory() {
     try {
@@ -86,7 +104,11 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         param: { id: sessionId },
       });
       if (!res.ok) {
-        toast.error("Couldn't load this session");
+        abandon(
+          res.status === 404
+            ? "That session doesn't exist"
+            : `Couldn't load this session: ${await getErrorMessage(res)}`,
+        );
         return;
       }
       const body = await res.json();
@@ -94,14 +116,13 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       // here rather than casting, so a malformed row fails loudly, not at render.
       const result = await safeValidateUIMessages({ messages: body.messages });
       if (!result.success) {
-        toast.error("This session's history couldn't be read");
+        abandon("This session's history couldn't be read");
         return;
       }
       setMessages(result.data);
-    } catch {
-      toast.error("Server unreachable — couldn't load this session");
-    } finally {
       setHistoryLoaded(true);
+    } catch {
+      abandon("Couldn't reach the server — is it running?");
     }
   }
 
@@ -115,31 +136,24 @@ function SessionChat({ sessionId }: { sessionId: string }) {
 
   const isBusy = status === "submitted" || status === "streaming";
 
+  // The spinner covers both waits: the saved history loading, and a turn in
+  // flight (submitted or streaming).
   return (
-    <ScreenShell>
-      <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
-        {!historyLoaded && (
-          <text attributes={TextAttributes.DIM}>loading session…</text>
-        )}
-        {messages.map((message) => (
-          <ChatMessage key={message.id} message={message} />
-        ))}
-        {status === "submitted" && (
-          <text attributes={TextAttributes.DIM}>…</text>
-        )}
-        {error && !isOutOfCreditsError(error) && (
-          <text fg={theme.danger}>error: {error.message}</text>
-        )}
-      </scrollbox>
-      <TokenUsage />
-      <ChatTextArea
-        placeholder="Reply…"
-        disabled={isBusy || !historyLoaded}
-        modelId={modelId}
-        modeId={modeId}
-        onSubmit={(text) => sendMessage({ text })}
-        onCommand={runCommand}
-      />
-    </ScreenShell>
+    <SessionShell
+      loading={isBusy || !historyLoaded}
+      inputDisabled={isBusy || !historyLoaded}
+      onSubmit={(text) => sendMessage({ text })}
+    >
+      {messages.map((message) =>
+        message.role === "user" ? (
+          <UserMessage key={message.id} message={textOf(message)} />
+        ) : (
+          <BotMessage key={message.id} message={message} />
+        ),
+      )}
+      {error && !isOutOfCreditsError(error) && (
+        <ErrorMessage message={error.message} />
+      )}
+    </SessionShell>
   );
 }

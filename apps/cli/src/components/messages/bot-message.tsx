@@ -11,20 +11,50 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { useTheme } from "../lib/theme";
+import { getModel } from "@arthurcode/ai/models";
+import { getMode } from "@arthurcode/ai/modes";
+import { useTheme } from "../../lib/theme";
 
 type ToolPartUnion = ToolUIPart | DynamicToolUIPart;
 
-export function ChatMessage({ message }: { message: UIMessage }) {
+// The server stamps each assistant message with the model and mode that
+// produced it (messageMetadata in routes/sessions), and it's stored with the
+// message, so a reopened session still says who answered and how. Metadata is
+// untyped on the client — read it through a schema; anything else (older
+// messages) shows no footer, and a reply from before modes were stamped shows
+// the model alone.
+const botMetadataSchema = z.object({
+  modelId: z.string(),
+  modeId: z.string().optional(),
+});
+
+function footerLabel(metadata: unknown): string | undefined {
+  const parsed = botMetadataSchema.safeParse(metadata);
+  if (!parsed.success) return undefined;
+  const { modelId, modeId } = parsed.data;
+  const model = getModel(modelId)?.label ?? modelId;
+  const mode = modeId ? getMode(modeId)?.label.toLowerCase() : undefined;
+  return mode ? `${model} · ${mode}` : model;
+}
+
+// An assistant turn: its parts in order (text, reasoning, tool calls), then a
+// footer line naming the model and mode that produced it.
+export function BotMessage({ message }: { message: UIMessage }) {
   const theme = useTheme();
+  const model = footerLabel(message.metadata);
   return (
-    <box flexDirection="column">
-      <text fg={message.role === "user" ? theme.accent : theme.success}>
-        {message.role === "user" ? "you" : "assistant"}
-      </text>
-      {message.parts.map((part, i) => (
-        <MessagePart key={i} part={part} />
-      ))}
+    <box width="100%" flexDirection="column" paddingX={3} paddingY={1} gap={1}>
+      <box flexDirection="column">
+        {message.parts.map((part, i) => (
+          <MessagePart key={i} part={part} />
+        ))}
+      </box>
+      {model && (
+        <box flexDirection="row" gap={2}>
+          <text fg={theme.accent}>◉</text>
+          <text>{model}</text>
+        </box>
+      )}
     </box>
   );
 }

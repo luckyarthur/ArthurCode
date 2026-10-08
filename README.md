@@ -56,9 +56,9 @@ Workspaces live under `apps/*` (deployable end-products) and `packages/*`
 | `@arthurcode/cli` | The terminal client (OpenTUI + React). Owns the chat UI, slash commands, dialogs, theming, and browser OAuth login. Ships the `arthurcode` binary. |
 | `@arthurcode/server` | Hono HTTP API: chat streaming, sessions, billing, usage, health. Verifies Clerk tokens and scopes every route to a user. |
 | `@arthurcode/ai` | The agent itself — instructions, tool schemas, and the client-side tool executors — plus the model registry (`/models`) and provider factory (`/provider`). The single source of truth for which models exist. |
-| `@arthurcode/database` | Prisma schema and the shared Postgres client. |
+| `@arthurcode/database` | Prisma schema and generated types; the shared Postgres client is the `/client` entry. |
 | `@arthurcode/payments` | Polar wrapper: start a checkout, read a credit balance, spend credits. Server-side only. |
-| `@arthurcode/shared` | Constants shared across apps. |
+| `@arthurcode/shared` | Constants and small rules both apps need, like how a session's title is cut from its first message. |
 
 The CLI depends on the server for **types only** (`import type { AppType }`),
 which is erased at build — no server code ships in the client.

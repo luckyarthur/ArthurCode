@@ -31,7 +31,7 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 
 ## CLI app structure (`apps/cli/src/`)
 
-- `index.tsx` is entry-only: bootstrap the renderer, render the root React tree (currently `<RouterProvider />`), nothing else.
+- `index.tsx` is entry-only: bootstrap the renderer and render `<RouterProvider />`, nothing else. **Every provider lives in `RootLayout`** (`layouts/root-layout.tsx`), the layout route — theme → toast → keyboard layers → chat config → dialogs → `ThemedRoot` (paints the background) → `<Outlet />`. It never unmounts, so all of them persist across navigation.
 - `router.tsx` — route table. Single source of truth; register new routes here.
 - `screens/` — top-level views (one per route).
 - `layouts/` — persistent shells that wrap a group of routes via `<Outlet />` (React Router pattern).
@@ -41,7 +41,9 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 ## Routing
 
 - React Router v7 with `createMemoryRouter` (no URL bar — appropriate for terminal context).
-- Routes nest under `RootLayout` (`layouts/root-layout.tsx`). Currently the only route is the index `Home` screen.
+- Routes nest under `RootLayout`: `/` (Home), `/sessions/new`, and `/sessions/:id` (Chat).
+- **`/sessions/new` is an optimistic landing pad.** Home navigates there instantly with `{ message }` in router state; it shows the message and a spinner in the same `SessionShell` the session uses, runs `POST /sessions` in the background, then `navigate(…, { replace: true })`s to `/sessions/:id`, handing the message on so Chat sends it as the first turn. Reached without state, it replaces itself with `/`. On failure it shows an `ErrorMessage` and re-enables the input; sending again retries. Don't move session creation back onto Home — that's the multi-second freeze this screen exists to hide.
+- Both session screens render inside `components/session-shell.tsx` (sticky-bottom transcript, input, spinner/hint footer), with the transcript built from `components/messages/` (`UserMessage`, `BotMessage`, `ErrorMessage`). `BotMessage` names the model from the message's `metadata.modelId`, which the server stamps on each reply.
 - To add a screen: create `screens/<name>.tsx`, register it in `router.tsx`, done.
 - Navigate **programmatically** from inside a screen with `useNavigate` from `react-router`. Do NOT bake global keyboard shortcuts into the layout — they conflict with focused inputs (e.g., `<textarea>` swallows numeric keystrokes).
 
@@ -49,7 +51,7 @@ Instructions for AI agents working in this repo. `CLAUDE.md` is a symlink → `A
 
 - `DialogProvider` (owns *which* dialog is open, by id) / `DialogOverlay` (full-screen backdrop + modal Escape/Ctrl+C) / `Dialog` (titled panel + escape button). `SearchDialog` is the reusable search-bar-plus-scrollable-options variant.
 - **The API is state-wise, not component-wise.** A caller opens a dialog by *id* — `useDialog().open("sessions")`, `ctx.dialog.open("theme")` — never by handing a component to `open`. The provider keeps a single `active` id and renders the one matching entry from its `dialogs` registry, so at most one dialog is ever open (opening one replaces whatever was showing). **Add a dialog in two steps:** extend the `DialogId` union in `dialog.tsx`, then add its `id → element` entry to the `DIALOGS` registry in `layouts/root-layout.tsx` — the `Record<DialogId, ReactNode>` type forces the second step. A command then opens it by that id.
-- **Dialogs use app hooks directly.** The registry is rendered by `DialogProvider`, which sits inside the full provider tree (theme → layers → router → root-layout), so a dialog may call `useTheme`, `useThemeControls`, `useNavigate`, `useRenderer` itself — e.g. `ThemeDialog` reads `useThemeControls()`. Nothing is threaded through `open`; the registry lives at the composition root precisely so `dialog.tsx` and the opening commands stay decoupled from concrete dialogs.
+- **Dialogs use app hooks directly.** The registry is rendered by `DialogProvider`, which sits inside the full provider tree (router → root-layout's theme → toast → layers → chat config), so a dialog may call `useTheme`, `useThemeControls`, `useNavigate`, `useRenderer` itself — e.g. `ThemeDialog` reads `useThemeControls()`. Nothing is threaded through `open`; the registry lives at the composition root precisely so `dialog.tsx` and the opening commands stay decoupled from concrete dialogs.
 - A dialog that reads typed input (e.g. `SearchDialog`'s search bar) keeps the live value in a **ref**, not React state: OpenTUI registers a `useKeyboard` handler once, so accumulating into state reads a stale closure and drops keystrokes (same reason the chat prompt lets the `<textarea>` own its text). Bump a reducer to repaint.
 
 ## Hono server (`apps/server/`)
@@ -62,6 +64,9 @@ Mirrors the CLI's entry/route-table split. Source under `src/`:
   - `index.ts` — the route group as its own `new Hono()` sub-app. Paths are **relative to the mount point** (`.get('/')` on a group mounted at `/health` is `GET /health`). Chain handlers off the `new Hono()` so the exported type carries RPC inference.
   - `schema.ts` — Zod schema(s) for request validation. Add this file **only when the group has input to validate**.
 - Examples to copy: `routes/sessions/` is the full reference (POST + `zValidator` + streaming + `schema.ts`); `routes/health/` is the minimal one (plain GET, no schema). Add an endpoint by copying one and registering it in `app.ts`.
+- **Every failure is `{ error: string }` JSON** — `app.onError` in `app.ts` maps a thrown `HTTPException` to its status + message and anything else to a logged, generic 500; `.notFound` does the same for unknown paths. The CLI reads that one field with `getErrorMessage` (`apps/cli/src/lib/http-errors.ts`). To fail a request, `throw new HTTPException(status, { message })` rather than hand-rolling a body.
+- **`idleTimeout: 255` in `index.ts` is load-bearing.** Bun's default (10s) closes a connection that's silent that long, which cuts a streamed chat turn while the model is thinking. Don't remove it.
+- **Database access goes through `@arthurcode/database/client`** (the `prisma` singleton, which throws without `DATABASE_URL`). The package root exports only generated types and enums, so importing a type never needs a database. A schema change needs `bun run db:generate`, then `bun run db:push` against each database (local and deployed).
 
 ## iOS apps
 
@@ -153,7 +158,7 @@ All five are standalone SwiftUI apps that share nothing with the TS workspaces, 
 ## Validation
 
 - Validate data crossing a trust boundary with **Zod schemas**, never an unchecked `as` cast — a cast lies to the type checker, a schema verifies at runtime and narrows the type honestly. `zod` is a dependency of both `apps/server` and `apps/cli`.
-- **Server (request bodies):** `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/sessions/`).
+- **Server (request bodies):** pass `rejectInvalid` (`apps/server/src/validation.ts`) as every validator's hook — `zValidator('json', schema, rejectInvalid)` — so a bad request is a 400 with a readable `{ error }` like every other failure, not zod's raw error object. Then `@hono/zod-validator`'s `zValidator('json', schema)` middleware, then read the typed result via `c.req.valid('json')`. Keep the schema in the route group's `schema.ts` (see `apps/server/src/routes/sessions/`).
 - **Client (untyped inputs):** parse with `schema.safeParse(value)` and fall back gracefully when `!success`. Applies to anything the type system can't vouch for — React Router `location.state` (typed `any`) and other external/untyped payloads (see `apps/cli/src/screens/chat.tsx`).
 
 ## Theming (`apps/cli/src/lib/theme.tsx`)
