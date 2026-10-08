@@ -18,7 +18,7 @@ export function ThemeDialog() {
   const options = names.map((themeName) => ({
     id: themeName,
     label: themeName,
-    description: themeName === original ? "current" : undefined,
+    current: themeName === original,
   }));
 
   // Any close unmounts this dialog. If nothing was committed (Escape, Ctrl+C,

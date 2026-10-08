@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef } from "react";
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
-import { Dialog, useDialog } from "./dialog";
+import { Dialog, DIALOG_LAYER, useDialog } from "./dialog";
+import { useLayers } from "../lib/layers";
 import { useTheme } from "../lib/theme";
 
 // A reusable Dialog variant: a titled dialog that always pairs a search bar with
@@ -22,6 +23,9 @@ export interface SearchOption {
   id: string; // unique — used as the React key and for scroll-into-view
   label: string; // shown and searched
   description?: string;
+  // The option in effect right now (the active theme, model, or mode), marked
+  // with a ● so it stays findable while the highlight moves elsewhere.
+  current?: boolean;
 }
 
 interface SearchDialogProps {
@@ -40,7 +44,8 @@ interface SearchDialogProps {
   emptyText?: string;
 }
 
-const MAX_VISIBLE_ROWS = 8;
+const MAX_VISIBLE_ROWS = 6;
+const CURRENT_MARKER = "●";
 
 export function SearchDialog({
   title,
@@ -52,6 +57,7 @@ export function SearchDialog({
   emptyText = "No matches",
 }: SearchDialogProps) {
   const { close } = useDialog();
+  const { getTopLayer } = useLayers();
   const theme = useTheme();
   const scrollRef = useRef<ScrollBoxRenderable>(null);
   const queryRef = useRef("");
@@ -95,20 +101,23 @@ export function SearchDialog({
 
   // The dialog reads keys directly: arrows + Enter drive the list,
   // Backspace/printable characters edit the query (held in queryRef). Escape is
-  // left to DialogProvider, which closes the dialog.
+  // left to DialogProvider, which closes the dialog. Only while the dialog layer
+  // is on top — anything stacked above it owns the keyboard instead.
   useKeyboard((key) => {
+    if (getTopLayer() !== DIALOG_LAYER) return;
     const current = matching(queryRef.current);
     switch (key.name) {
+      // Clamp at the ends rather than wrapping, like the command menu; the
+      // effect above scrolls the highlight into view.
       case "up":
-        if (current.length) {
-          selectedRef.current =
-            (selectedRef.current - 1 + current.length) % current.length;
+        if (selectedRef.current > 0) {
+          selectedRef.current -= 1;
           repaint();
         }
         return;
       case "down":
-        if (current.length) {
-          selectedRef.current = (selectedRef.current + 1) % current.length;
+        if (selectedRef.current < current.length - 1) {
+          selectedRef.current += 1;
           repaint();
         }
         return;
@@ -177,6 +186,12 @@ export function SearchDialog({
                   choose(option);
                 }}
               >
+                <text
+                  width={1}
+                  fg={isSelected ? theme.selectionForeground : theme.accent}
+                >
+                  {option.current ? CURRENT_MARKER : " "}
+                </text>
                 <text
                   fg={isSelected ? theme.selectionForeground : undefined}
                   attributes={isSelected ? TextAttributes.BOLD : undefined}

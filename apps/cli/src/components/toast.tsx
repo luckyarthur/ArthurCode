@@ -19,12 +19,15 @@ import { SplitBorder } from "./border";
 //
 // The API is Sonner-shaped: a callable `toast(message)` with variant helpers
 // hanging off it (`toast.success(...)`, `toast.error(...)`, `toast.info(...)`),
-// plus `toast.dismiss(id?)`. Grab it once with `const toast = useToast()` and
-// call it from anywhere under the provider — no JSX to render, no state to keep.
+// plus `toast.dismiss(id?)`. `toast.show({ message, variant })` takes the same
+// thing as one options object, for callers that pick the variant at runtime.
+// Grab it once with `const toast = useToast()` and call it from anywhere under
+// the provider — no JSX to render, no state to keep.
 //
 //   const toast = useToast();
 //   toast.success("Saved");
 //   toast.error("Something broke", { duration: 8000 });
+//   toast.show({ message: "Starting new conversation", variant: "success" });
 //   const id = toast("Working…"); toast.dismiss(id);
 
 export type ToastVariant = "default" | "success" | "error" | "info";
@@ -32,6 +35,13 @@ export type ToastVariant = "default" | "success" | "error" | "info";
 export interface ToastOptions {
   // How long the toast stays up, in ms. Defaults to DEFAULT_DURATION.
   duration?: number;
+}
+
+// `toast.show`'s argument: the message and variant together. The variant
+// defaults to "info".
+export interface ToastShowOptions extends ToastOptions {
+  message: string;
+  variant?: ToastVariant;
 }
 
 // A live toast. `id` is monotonic — used as the React key and the dismiss handle.
@@ -49,10 +59,11 @@ export interface ToastApi {
   success: (message: string, options?: ToastOptions) => number;
   error: (message: string, options?: ToastOptions) => number;
   info: (message: string, options?: ToastOptions) => number;
+  show: (options: ToastShowOptions) => number;
   dismiss: (id?: number) => void;
 }
 
-const DEFAULT_DURATION = 4000;
+export const DEFAULT_DURATION = 3000;
 
 const ToastContext = createContext<ToastApi | null>(null);
 
@@ -84,10 +95,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setToasts((list) => [...list, { id, message, variant }]);
       // Auto-close: no button, just a timer that removes it (which also clears
       // this timer). setTimeout, not an async sleep, so there's no floating
-      // promise — matches the repo's no-fire-and-forget rule.
+      // promise — matches the repo's no-fire-and-forget rule. unref() so a toast
+      // still on screen never holds the process open on the way out.
       timers.current.set(
         id,
-        setTimeout(() => remove(id), options?.duration ?? DEFAULT_DURATION),
+        setTimeout(
+          () => remove(id),
+          options?.duration ?? DEFAULT_DURATION,
+        ).unref(),
       );
       return id;
     },
@@ -125,6 +140,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     toast.success = (message, options) => add(message, "success", options);
     toast.error = (message, options) => add(message, "error", options);
     toast.info = (message, options) => add(message, "info", options);
+    toast.show = ({ message, variant = "info", ...options }) =>
+      add(message, variant, options);
     toast.dismiss = dismiss;
     return toast;
   }, [add, dismiss]);

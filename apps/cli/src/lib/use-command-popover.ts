@@ -18,6 +18,9 @@ interface UseCommandPopoverOptions {
   // When true (e.g. a turn is streaming) the popover stays closed and the
   // textarea behaves like a plain input.
   disabled?: boolean;
+  // False while another keyboard layer (a dialog) is on top: the popover's
+  // arrow/Enter handling stands down so it can't act behind the dialog.
+  active?: boolean;
 }
 
 interface UseCommandPopoverResult {
@@ -49,6 +52,7 @@ export function useCommandPopover({
   onSubmit,
   onCommand,
   disabled,
+  active = true,
 }: UseCommandPopoverOptions): UseCommandPopoverResult {
   // `query` is the in-progress command keyword (null when the buffer isn't a
   // "/..." token); `selected` is the highlighted row.
@@ -109,6 +113,7 @@ export function useCommandPopover({
   // preventDefault, and the partial query would submit as a message. Reading the
   // buffer here keeps Enter with the popover regardless.
   useKeyboard((key) => {
+    if (!active) return;
     const text = textareaRef.current?.plainText ?? "";
     const q = disabled ? null : commandQuery(text);
     const live = q === null ? [] : filterCommands(q);

@@ -12,8 +12,8 @@ export function ModeDialog() {
   const options = modes.map((mode) => ({
     id: mode.id,
     label: mode.label,
-    description:
-      mode.id === modeId ? `${mode.description} · current` : mode.description,
+    description: mode.description,
+    current: mode.id === modeId,
   }));
 
   return (

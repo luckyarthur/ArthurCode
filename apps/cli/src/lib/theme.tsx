@@ -70,11 +70,67 @@ export const catppuccinMochaTheme: Theme = {
   scrim: "#00000099",
 };
 
+// Popular editor palettes, mapped onto the same roles: accent is each palette's
+// signature colour and doubles as the selection fill, surface is its raised
+// panel shade, muted its comment colour. Values are the palettes' published
+// hex codes.
+export const draculaTheme: Theme = {
+  accent: "#bd93f9", // purple
+  success: "#50fa7b", // green
+  danger: "#ff5555", // red
+  muted: "#6272a4", // comment
+  background: "#282a36", // background
+  selectionBackground: "#bd93f9", // purple
+  selectionForeground: "#282a36", // background
+  surface: "#44475a", // current line
+  scrim: "#00000099",
+};
+
+export const nordTheme: Theme = {
+  accent: "#88c0d0", // nord8 — frost
+  success: "#a3be8c", // nord14 — green
+  danger: "#bf616a", // nord11 — red
+  muted: "#616e88", // comment
+  background: "#2e3440", // nord0
+  selectionBackground: "#88c0d0", // nord8
+  selectionForeground: "#2e3440", // nord0
+  surface: "#3b4252", // nord1
+  scrim: "#00000099",
+};
+
+export const gruvboxTheme: Theme = {
+  accent: "#fabd2f", // yellow
+  success: "#b8bb26", // green
+  danger: "#fb4934", // red
+  muted: "#928374", // gray
+  background: "#282828", // bg0
+  selectionBackground: "#fabd2f", // yellow
+  selectionForeground: "#282828", // bg0
+  surface: "#3c3836", // bg1
+  scrim: "#00000099",
+};
+
+export const tokyoNightTheme: Theme = {
+  accent: "#7aa2f7", // blue
+  success: "#9ece6a", // green
+  danger: "#f7768e", // red
+  muted: "#565f89", // comment
+  background: "#1a1b26", // bg
+  selectionBackground: "#7aa2f7", // blue
+  selectionForeground: "#1a1b26", // bg
+  surface: "#292e42", // bg_highlight
+  scrim: "#00000099",
+};
+
 // Every theme we ship, keyed by name. Add a palette here and it becomes
 // selectable — nothing else needs to change.
 export const themes = {
   default: defaultTheme,
   mocha: catppuccinMochaTheme,
+  dracula: draculaTheme,
+  nord: nordTheme,
+  gruvbox: gruvboxTheme,
+  "tokyo-night": tokyoNightTheme,
 } satisfies Record<string, Theme>;
 
 export type ThemeName = keyof typeof themes;

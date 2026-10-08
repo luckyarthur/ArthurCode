@@ -38,13 +38,25 @@ export function ChatTextArea({
 }: ChatTextAreaProps) {
   const theme = useTheme();
   const ref = useRef<TextareaRenderable>(null);
+
+  // Only the topmost layer owns the keyboard and shows its focus ring; when a
+  // dialog opens it goes on top and this reads false — the textarea unfocuses
+  // and both popovers stop handling keys, so nothing here acts behind it.
+  const { getTopLayer } = useLayers();
+  const isTop = getTopLayer() === LAYER_ID;
+
   const popover = useCommandPopover({
     textareaRef: ref,
     onSubmit,
     onCommand,
     disabled,
+    active: isTop,
   });
-  const fileMention = useFileMentionPopover({ textareaRef: ref, disabled });
+  const fileMention = useFileMentionPopover({
+    textareaRef: ref,
+    disabled,
+    active: isTop,
+  });
 
   // Both popovers watch the same buffer; they're mutually exclusive (a leading
   // "/" command vs an "@" mention), so at most one is open at a time.
@@ -66,11 +78,6 @@ export function ChatTextArea({
       ? `${model.label} · ${providerLabel}`
       : model.label
     : undefined;
-
-  // Only the topmost layer owns the keyboard and shows its focus ring; when a
-  // dialog opens it goes on top and this reads false, hiding the cursor/ring.
-  const { getTopLayer } = useLayers();
-  const isTop = getTopLayer() === LAYER_ID;
 
   // The text area is a keyboard layer. Ctrl+C / Escape route through it: a
   // visible popover (even an empty one) closes first; otherwise Ctrl+C clears non-empty input, or — when the

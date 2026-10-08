@@ -17,15 +17,15 @@ export function ModelDialog() {
   // "Anthropic · 0.3 / 1.5 credits per 1k in/out" — who serves it and what it
   // charges. Requests are billed by tokens used, so the rate is the price;
   // showing it at the moment of choosing makes the trade visible. Kept short:
-  // with "· current" appended, a longer line wraps and squeezes the label.
+  // a longer line wraps and squeezes the label.
   const options = models.map((model) => {
     const rate = creditRatePer1k(model.id);
     const cost = `${rate.input} / ${rate.output} credits per 1k in/out`;
-    const base = `${getCodingAgentProviderLabel(model.id)} · ${cost}`;
     return {
       id: model.id,
       label: model.label,
-      description: model.id === modelId ? `${base} · current` : base,
+      description: `${getCodingAgentProviderLabel(model.id)} · ${cost}`,
+      current: model.id === modelId,
     };
   });
 

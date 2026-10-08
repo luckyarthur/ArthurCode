@@ -75,13 +75,17 @@ export function DialogProvider({
 // edge), dims what's behind it, and centres the dialog. Sits above app content
 // via zIndex; clicks on the backdrop are absorbed (the overlay is the top hit
 // target), keeping the dialog modal.
+// The keyboard layer an open dialog occupies. Exported so a dialog's own key
+// handling can check it's on top, rather than each one repeating the string.
+export const DIALOG_LAYER = "dialog";
+
 export function DialogOverlay({ children }: { children: ReactNode }) {
   const { close } = useDialog();
   const theme = useTheme();
   // Topmost layer while mounted (i.e. while a dialog is open): claim Escape and
   // Ctrl+C to close. On unmount it unregisters and routing falls back to the
   // layer below — usually the chat text area.
-  useLayer("dialog", (key) => {
+  useLayer(DIALOG_LAYER, (key) => {
     if (key.name === "escape" || (key.ctrl && key.name === "c")) {
       close();
       return true;
