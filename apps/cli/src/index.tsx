@@ -12,7 +12,8 @@ import { ToastProvider } from "./components/toast";
 // exitOnCtrlC: false — the LayerProvider owns Ctrl+C routing (clear input / close
 // the top layer / quit only when nothing claims it). If OpenTUI kept its default
 // it would tear down the renderer before our provider ever saw the key.
-const renderer = await createCliRenderer({ exitOnCtrlC: false });
+// targetFps: 60 — smoother scrolling and typing than OpenTUI's default rate.
+const renderer = await createCliRenderer({ exitOnCtrlC: false, targetFps: 60 });
 createRoot(renderer).render(
   <ThemeProvider>
     <ToastProvider>

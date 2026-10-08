@@ -11,14 +11,19 @@ import { readConfig, writeConfig } from "./config";
 // The single source of truth for every colour the CLI paints. Colours are named
 // by *role* (what they mean) rather than by hue, so a component asks for
 // `theme.danger` instead of "red" and the whole palette can be swapped in one
-// place. Values are OpenTUI colour strings — a named colour ("cyan"), a hex
-// literal ("#1e1e2e"), or an rgba() string — exactly what `fg` /
-// `backgroundColor` already accept.
+// place. Values are OpenTUI colour strings — a CSS colour name ("cyan") or a hex
+// literal ("#1e1e2e", or "#rrggbbaa" for translucency) — exactly what `fg` /
+// `backgroundColor` accept. Not rgba(): OpenTUI doesn't parse it (see scrim).
 export interface Theme {
   // Foreground text roles.
   accent: string; // interactive / branded text — command list, the "you" label
   success: string; // positive output — the "assistant" label
   danger: string; // errors and failure states
+  muted: string; // secondary text — the first half of the two-tone logo
+
+  // The app's own background, painted behind every screen so a theme looks the
+  // same in any terminal rather than inheriting the terminal's colours.
+  background: string;
 
   // A highlighted row in a list or popover (the item Enter/click will act on):
   // a filled background with contrasting text.
@@ -39,6 +44,8 @@ export const defaultTheme: Theme = {
   accent: "cyan",
   success: "green",
   danger: "red",
+  muted: "gray",
+  background: "#0d0d12",
   selectionBackground: "cyan",
   selectionForeground: "black",
   surface: "#1e1e2e",
@@ -55,6 +62,8 @@ export const catppuccinMochaTheme: Theme = {
   accent: "#89dceb", // sky
   success: "#a6e3a1", // green
   danger: "#f38ba8", // red
+  muted: "#7f849c", // overlay1
+  background: "#1e1e2e", // base
   selectionBackground: "#89dceb", // sky
   selectionForeground: "#181825", // mantle — dark text on the bright fill
   surface: "#181825", // mantle — a shade below the base for the dialog panel

@@ -43,20 +43,31 @@ export function Home() {
     }
   }
 
+  // The logo and the prompt are one centred group — the prompt sits right under
+  // the wordmark, not pinned to the bottom of the screen. Width is capped so the
+  // input stays a comfortable line length on a wide terminal; the status lines
+  // stay at the bottom, out of the way.
   return (
     <ScreenShell>
-      <box flexGrow={1} alignItems="center" justifyContent="center">
+      <box
+        flexGrow={1}
+        alignItems="center"
+        justifyContent="center"
+        gap={2}
+      >
         <AsciiArt />
+        <box width="100%" maxWidth={80} flexDirection="column" gap={1}>
+          {error && <text fg={theme.danger}>{error}</text>}
+          <ChatTextArea
+            modelId={modelId}
+            modeId={modeId}
+            onSubmit={startSession}
+            onCommand={runCommand}
+          />
+        </box>
       </box>
-      {error && <text fg={theme.danger}>{error}</text>}
       <ServerStatus />
       <TokenUsage />
-      <ChatTextArea
-        modelId={modelId}
-        modeId={modeId}
-        onSubmit={startSession}
-        onCommand={runCommand}
-      />
     </ScreenShell>
   );
 }

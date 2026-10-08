@@ -72,14 +72,14 @@ export function ChatTextArea({
   const { getTopLayer } = useLayers();
   const isTop = getTopLayer() === LAYER_ID;
 
-  // The text area is a keyboard layer. Ctrl+C / Escape route through it: an open
-  // popover closes first; otherwise Ctrl+C clears non-empty input, or — when the
+  // The text area is a keyboard layer. Ctrl+C / Escape route through it: a
+  // visible popover (even an empty one) closes first; otherwise Ctrl+C clears non-empty input, or — when the
   // input is already empty — declines the key (returns false) so the layer
   // provider's default fires and quits the app. No special-casing the route.
   useLayer(LAYER_ID, (key) => {
     const ctrlC = key.ctrl && key.name === "c";
     if (!ctrlC && key.name !== "escape") return false;
-    if (popover.open) {
+    if (popover.visible) {
       popover.dismiss();
       return true;
     }
@@ -99,56 +99,64 @@ export function ChatTextArea({
 
   return (
     <box flexDirection="column" gap={1}>
-      {popover.open && (
-        <Popover
-          items={popover.matches.map((command) => ({
-            title: `/${command.name}`,
-            description: command.description,
-          }))}
-          selectedIndex={popover.selectedIndex}
-          onHover={popover.onHover}
-          onSelect={popover.onSelect}
-        />
-      )}
-      {fileMention.open && (
-        <Popover
-          items={fileMention.items.map((path) => ({ title: path }))}
-          selectedIndex={fileMention.selectedIndex}
-          onHover={fileMention.onHover}
-          onSelect={fileMention.onSelect}
-        />
-      )}
-      <Border>
-        <box flexDirection="row" gap={1}>
-          <text>{">"}</text>
-          <textarea
-            ref={ref}
-            placeholder={placeholder}
-            height={3}
-            flexGrow={1}
-            focused={isTop}
-            onSubmit={popover.submit}
-            onContentChange={onContentChange}
-            keyBindings={[
-              { name: "return", action: "submit" },
-              { name: "kpenter", action: "submit" },
-              { name: "linefeed", action: "submit" },
-              { name: "return", shift: true, action: "newline" },
-              { name: "kpenter", shift: true, action: "newline" },
-              { name: "linefeed", shift: true, action: "newline" },
-            ]}
-          />
-        </box>
-      </Border>
+      {/* The popovers float: absolutely positioned with their bottom edge on the
+          input's top (bottom="100%"), drawn over whatever is above — the logo
+          on Home, the transcript in a chat — instead of pushing it out of the
+          way. zIndex keeps them under dialogs (100) and toasts (200). */}
+      <box>
+        {(popover.visible || fileMention.open) && (
+          <box position="absolute" bottom="100%" width="100%" zIndex={50}>
+            {popover.visible ? (
+              <Popover
+                items={popover.matches.map((command) => ({
+                  title: `/${command.name}`,
+                  description: command.description,
+                }))}
+                selectedIndex={popover.selectedIndex}
+                onHover={popover.onHover}
+                onSelect={popover.onSelect}
+                emptyText="no matching commands"
+              />
+            ) : (
+              <Popover
+                items={fileMention.items.map((path) => ({ title: path }))}
+                selectedIndex={fileMention.selectedIndex}
+                onHover={fileMention.onHover}
+                onSelect={fileMention.onSelect}
+              />
+            )}
+          </box>
+        )}
+        <Border>
+          <box flexDirection="row" gap={1}>
+            <text>{">"}</text>
+            <textarea
+              ref={ref}
+              placeholder={placeholder}
+              height={3}
+              flexGrow={1}
+              focused={isTop}
+              onSubmit={popover.submit}
+              onContentChange={onContentChange}
+              keyBindings={[
+                { name: "return", action: "submit" },
+                { name: "kpenter", action: "submit" },
+                { name: "linefeed", action: "submit" },
+                { name: "return", shift: true, action: "newline" },
+                { name: "kpenter", shift: true, action: "newline" },
+                { name: "linefeed", shift: true, action: "newline" },
+              ]}
+            />
+          </box>
+        </Border>
+      </box>
+      {/* Under the input: the status line ("build › Claude Haiku 4.5 ·
+          Anthropic") on the left, the key hint on the right. The status line
+          never shrinks — squeezed, it loses its spacing — so the hint is what
+          gives way, and the hints are kept short enough that both fit on one
+          line at Home's 80-column width. */}
       <box flexDirection="row" justifyContent="space-between" gap={2}>
-        <text attributes={TextAttributes.DIM}>
-          {popover.open
-            ? "↑↓ to choose · enter to run · esc to dismiss"
-            : fileMention.open
-              ? "↑↓ to choose · enter to insert · esc to dismiss"
-              : "enter to submit · shift+enter for newline · ctrl+c to exit"}
-        </text>
-        <box flexDirection="row">
+        <box flexDirection="row" flexShrink={0}>
           {modeLabel && (
             <text fg={theme.accent} attributes={TextAttributes.BOLD}>
               {modeLabel.toLowerCase()}
@@ -158,13 +166,22 @@ export function ChatTextArea({
             // Spacing comes from layout, not literal spaces — OpenTUI collapses
             // leading whitespace inside a text node.
             <box paddingX={1}>
-              <text attributes={TextAttributes.DIM}>·</text>
+              <text attributes={TextAttributes.DIM}>›</text>
             </box>
           )}
           {modelLabel && (
             <text attributes={TextAttributes.DIM}>{modelLabel}</text>
           )}
         </box>
+        <text attributes={TextAttributes.DIM}>
+          {popover.open
+            ? "↑↓ choose · enter run · esc dismiss"
+            : popover.visible
+              ? "enter sends as a message · esc dismiss"
+              : fileMention.open
+                ? "↑↓ choose · enter insert · esc dismiss"
+                : "shift+enter newline · ctrl+c exit"}
+        </text>
       </box>
     </box>
   );

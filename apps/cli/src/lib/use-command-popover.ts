@@ -21,6 +21,11 @@ interface UseCommandPopoverOptions {
 }
 
 interface UseCommandPopoverResult {
+  // The buffer is a "/command" being typed, so the menu is on screen — possibly
+  // empty ("no matching commands"). Esc / Ctrl+C dismiss it.
+  visible: boolean;
+  // Visible *and* has matches: the arrow keys and Enter drive the menu. An empty
+  // menu leaves Enter to the textarea, which sends the text as a message.
   open: boolean;
   matches: Command[];
   selectedIndex: number;
@@ -51,7 +56,8 @@ export function useCommandPopover({
   const [selected, setSelected] = useState(0);
 
   const matches = query === null ? [] : filterCommands(query);
-  const open = !disabled && matches.length > 0;
+  const visible = !disabled && query !== null;
+  const open = visible && matches.length > 0;
 
   const reset = () => {
     setQuery(null);
@@ -109,13 +115,16 @@ export function useCommandPopover({
     if (live.length === 0) return; // popover not active → textarea handles the key
     const at = Math.min(selected, live.length - 1);
     switch (key.name) {
+      // Clamp at the ends rather than wrapping, like a native list: the
+      // highlight stops at the first and last command, and <Popover> scrolls to
+      // keep it in view.
       case "up":
         key.preventDefault();
-        setSelected((i) => (i - 1 + live.length) % live.length);
+        setSelected((i) => Math.max(0, Math.min(i, live.length - 1) - 1));
         break;
       case "down":
         key.preventDefault();
-        setSelected((i) => (i + 1) % live.length);
+        setSelected((i) => Math.min(live.length - 1, i + 1));
         break;
       case "return":
       case "enter":
@@ -129,6 +138,7 @@ export function useCommandPopover({
   });
 
   return {
+    visible,
     open,
     matches,
     selectedIndex: selected,
