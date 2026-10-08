@@ -28,3 +28,9 @@ apps/ios-diction/Diction.xcodeproj/
 apps/ios-diction/Diction/Info.plist
 apps/ios-diction/build/
 __pycache__/
+
+# Audio scratch: ballad renders from scripts/compose_ballad.py and recordings
+# dropped at the repo root. Binaries in history are permanent, so they stay out.
+# (Not a blanket *.mp3 — Sing ships its generated songs as tracked MP3s.)
+docs/audio/
+/*.mp3
