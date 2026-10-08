@@ -1,19 +1,45 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { convertToModelMessages } from 'ai'
+import { consumeStream, convertToModelMessages, type UIMessage } from 'ai'
 import { prisma } from '@arthurcode/database/client'
 import { DEFAULT_MODEL_ID, estimateRequestCredits } from '@arthurcode/ai/models'
 import { DEFAULT_MODE_ID } from '@arthurcode/ai/modes'
+import { readMessageMetadata, type MessageMetadata } from '@arthurcode/ai/metadata'
 import { chatAgent } from '../../agent'
 import { persistChat } from '../../chat-store'
 import { requireAuth, type AuthEnv } from '../../auth'
-import { creditsMiddleware } from '../../credits'
+import { creditsMiddleware, spendCredits } from '../../credits'
+import { hasContent, historyForModel } from '@arthurcode/ai/history'
 import { rejectInvalid } from '../../validation'
 import {
   createSessionSchema,
   sessionParamSchema,
   sendMessagesSchema,
 } from './schema'
+
+// The reply as it should be saved. A finished reply is kept as-is. An
+// interrupted one is marked so, and dropped if nothing arrived before the stop.
+// A failed one keeps whatever it produced plus the reason, so a reopened
+// session shows the failure where it happened.
+function finalReply(
+  reply: UIMessage,
+  outcome: { isAborted: boolean; failure: string | undefined },
+): UIMessage | undefined {
+  const metadata = readMessageMetadata(reply.metadata)
+  if (outcome.failure) {
+    // A call that failed before producing anything leaves no parts, and a
+    // message with none fails UIMessage validation — which would make the whole
+    // session unopenable. A bare step-start keeps it valid and renders nothing.
+    const parts: UIMessage['parts'] =
+      reply.parts.length > 0 ? reply.parts : [{ type: 'step-start' }]
+    return { ...reply, parts, metadata: { ...metadata, error: outcome.failure } }
+  }
+  if (outcome.isAborted) {
+    if (!hasContent(reply)) return undefined
+    return { ...reply, metadata: { ...metadata, interrupted: true } }
+  }
+  return reply
+}
 
 // A route group is a self-contained Hono sub-app, mounted at `/sessions` in
 // `app.ts`, so paths here are relative to that mount. Keep handlers chained off
@@ -114,28 +140,78 @@ export const sessions = new Hono<AuthEnv>()
       // CLI for client-side execution exactly as before. The userId scopes the
       // usage audit this turn records.
       const turnModelId = modelId ?? DEFAULT_MODEL_ID
+      const turnModeId = modeId ?? DEFAULT_MODE_ID
+      const startedAt = Date.now()
+      // When this request continues a reply (a client-side tool call came
+      // back), carry its earlier time forward so the duration covers the
+      // whole reply rather than just this leg.
+      const last = messages.at(-1)
+      const priorMs =
+        last?.role === 'assistant'
+          ? (readMessageMetadata(last.metadata).durationMs ?? 0)
+          : 0
+      // Set by onError if the model call fails, read back by onFinish.
+      let failure: string | undefined
+
       const result = await chatAgent(userId, turnModelId, modeId).stream({
-        messages: await convertToModelMessages(messages),
+        // historyForModel drops failed and empty replies (@arthurcode/ai/history);
+        // ignoreIncompleteToolCalls drops a tool call whose result never came
+        // back — the CLI quit mid-tool — which providers would reject.
+        messages: await convertToModelMessages(historyForModel(messages), {
+          ignoreIncompleteToolCalls: true,
+        }),
+        // The request's own signal: when the CLI aborts (Esc, or a new message
+        // sent mid-reply) the connection closes, Bun fires this, and the model
+        // call is cancelled instead of generating — and costing — for nobody.
+        abortSignal: c.req.raw.signal,
       })
       return result.toUIMessageStreamResponse({
         // Persistence mode: originalMessages gives onFinish the full, merged
         // conversation (incoming history + the new assistant message), and
         // generateMessageId stamps the assistant message with a stable id up
-        // front so the id we stream to the client matches the one we store —
-        // which is what lets the next turn's createMany skip it as a duplicate.
+        // front so the id we stream to the client matches the one we store.
         originalMessages: messages,
         generateMessageId: () => crypto.randomUUID(),
-        // Stamp the assistant message with the model and mode that produced it,
-        // on the stream's start event. It's stored with the message (persistChat
-        // keeps metadata), so the CLI can name both under each reply — in a live
-        // turn and in a session reopened later, even after /model or /mode has
-        // changed.
-        messageMetadata: ({ part }) =>
-          part.type === 'start'
-            ? { modelId: turnModelId, modeId: modeId ?? DEFAULT_MODE_ID }
-            : undefined,
-        onFinish: ({ messages }) => {
-          persistChat({ sessionId, userId, messages })
+        // Stamp the reply with the model and mode that produced it when it
+        // starts, and its duration when it finishes; the two merge. Stored with
+        // the message, so the CLI can label each reply — live and reopened.
+        messageMetadata: ({ part }): MessageMetadata | undefined => {
+          if (part.type === 'start') {
+            return { modelId: turnModelId, modeId: turnModeId }
+          }
+          if (part.type === 'finish') {
+            return { durationMs: priorMs + Date.now() - startedAt }
+          }
+          return undefined
+        },
+        // What the CLI shows when the model call fails (the default is a bare
+        // "An error occurred."). Provider errors — a bad API key, an unknown
+        // model, an overloaded API — carry a message worth showing.
+        onError: (error) => {
+          console.error('chat: model call failed', error)
+          failure = (
+            error instanceof Error ? error.message : 'The model request failed'
+          ).slice(0, 500)
+          return failure
+        },
+        // Read the stream to the end on the server whatever the client does, so
+        // onFinish runs — and the reply is saved — even after the CLI has
+        // disconnected mid-reply.
+        consumeSseStream: consumeStream,
+        onFinish: ({ messages, responseMessage, isAborted }) => {
+          // The reply is saved on its own terms (finalReply may mark or drop
+          // it); everything before it is saved as-is.
+          persistChat({
+            sessionId,
+            userId,
+            messages: messages.filter((m) => m.id !== responseMessage.id),
+            reply: finalReply(responseMessage, { isAborted, failure }),
+          })
+          // An interrupted request never reaches the agent's usage sink — the
+          // model call was cancelled before it reported tokens — so bill it
+          // here, at the typical-request estimate. Otherwise stopping a reply
+          // just before it ends would make it free.
+          if (isAborted) spendCredits({ userId, modelId: turnModelId })
         },
       })
     },

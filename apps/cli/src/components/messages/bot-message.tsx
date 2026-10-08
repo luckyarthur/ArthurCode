@@ -13,48 +13,70 @@ import {
 import { z } from "zod";
 import { getModel } from "@arthurcode/ai/models";
 import { getMode } from "@arthurcode/ai/modes";
+import {
+  readMessageMetadata,
+  type MessageMetadata,
+} from "@arthurcode/ai/metadata";
+import { hasContent } from "@arthurcode/ai/history";
 import { useTheme } from "../../lib/theme";
+import { formatDuration } from "../../lib/format-duration";
+import { ErrorMessage } from "./error-message";
 
 type ToolPartUnion = ToolUIPart | DynamicToolUIPart;
 
-// The server stamps each assistant message with the model and mode that
-// produced it (messageMetadata in routes/sessions), and it's stored with the
-// message, so a reopened session still says who answered and how. Metadata is
-// untyped on the client — read it through a schema; anything else (older
-// messages) shows no footer, and a reply from before modes were stamped shows
-// the model alone.
-const botMetadataSchema = z.object({
-  modelId: z.string(),
-  modeId: z.string().optional(),
-});
-
-function footerLabel(metadata: unknown): string | undefined {
-  const parsed = botMetadataSchema.safeParse(metadata);
-  if (!parsed.success) return undefined;
-  const { modelId, modeId } = parsed.data;
-  const model = getModel(modelId)?.label ?? modelId;
-  const mode = modeId ? getMode(modeId)?.label.toLowerCase() : undefined;
-  return mode ? `${model} · ${mode}` : model;
+// The footer under a reply: "◉ model · mode · 4.3s" once it has finished,
+// "◉ model · mode · interrupted" (dimmed) if the user stopped it. The server
+// stamps model and mode when the reply starts and the duration when it ends
+// (messageMetadata in routes/sessions), and they're stored with the message, so
+// a reopened session labels its replies the same way.
+function footerParts(metadata: MessageMetadata): string[] {
+  if (!metadata.modelId) return [];
+  const parts = [getModel(metadata.modelId)?.label ?? metadata.modelId];
+  const mode = metadata.modeId ? getMode(metadata.modeId) : undefined;
+  if (mode) parts.push(mode.label.toLowerCase());
+  if (metadata.interrupted) parts.push("interrupted");
+  else if (metadata.durationMs !== undefined) {
+    parts.push(formatDuration(metadata.durationMs));
+  }
+  return parts;
 }
 
-// An assistant turn: its parts in order (text, reasoning, tool calls), then a
-// footer line naming the model and mode that produced it.
-export function BotMessage({ message }: { message: UIMessage }) {
+// An assistant turn: its parts in order (text, reasoning, tool calls), then the
+// footer. While `streaming`, the footer waits — it describes a finished reply.
+// A reply whose turn failed shows what it produced, then the failure. A reply
+// with nothing to show yet (or ever — failed before a token) renders nothing.
+export function BotMessage({
+  message,
+  streaming = false,
+}: {
+  message: UIMessage;
+  streaming?: boolean;
+}) {
   const theme = useTheme();
-  const model = footerLabel(message.metadata);
+  const metadata = readMessageMetadata(message.metadata);
+  const footer = streaming ? [] : footerParts(metadata);
+  const visible = hasContent(message);
+  if (!visible && !metadata.error && !streaming) return null;
   return (
-    <box width="100%" flexDirection="column" paddingX={3} paddingY={1} gap={1}>
-      <box flexDirection="column">
-        {message.parts.map((part, i) => (
-          <MessagePart key={i} part={part} />
-        ))}
-      </box>
-      {model && (
-        <box flexDirection="row" gap={2}>
-          <text fg={theme.accent}>◉</text>
-          <text>{model}</text>
+    <box width="100%" flexDirection="column" gap={1}>
+      <box width="100%" flexDirection="column" paddingX={3} paddingY={1} gap={1}>
+        <box flexDirection="column">
+          {message.parts.map((part, i) => (
+            <MessagePart key={i} part={part} />
+          ))}
         </box>
-      )}
+        {footer.length > 0 && (
+          <box flexDirection="row" gap={2}>
+            <text fg={metadata.interrupted ? theme.muted : theme.accent}>◉</text>
+            <text
+              attributes={metadata.interrupted ? TextAttributes.DIM : undefined}
+            >
+              {footer.join(" · ")}
+            </text>
+          </box>
+        )}
+      </box>
+      {metadata.error && <ErrorMessage message={metadata.error} />}
     </box>
   );
 }

@@ -16,14 +16,17 @@ import { useRunCommand } from "../lib/commands";
 //               the bottom and the view follows it as a reply streams in, unless
 //               the user has scrolled up to read. Two props, no scroll maths.
 //   input       the shared ChatTextArea, with the current model and mode.
-//   footer      a spinner while `loading`, on the left; the Tab hint on the
-//               right. The spinner's cell keeps its width when empty, so the
-//               hint never jumps as loading flips.
+//   footer      a spinner while `loading`, on the left — plus "esc interrupt"
+//               when there's a reply to stop; the Tab hint on the right. The
+//               spinner's cell keeps its width when empty, so the hint never
+//               jumps as loading flips.
 interface SessionShellProps {
   children?: ReactNode;
   onSubmit: (text: string) => void;
   inputDisabled?: boolean;
   loading?: boolean;
+  // Stops the reply in flight. When given, Escape calls it and the footer says so.
+  onInterrupt?: () => void;
   placeholder?: string;
 }
 
@@ -32,6 +35,7 @@ export function SessionShell({
   onSubmit,
   inputDisabled = false,
   loading = false,
+  onInterrupt,
   placeholder = "Reply…",
 }: SessionShellProps) {
   const { modelId, modeId, cycleMode } = useChatConfig();
@@ -50,11 +54,17 @@ export function SessionShell({
         modelId={modelId}
         modeId={modeId}
         onCycleMode={cycleMode}
+        onInterrupt={onInterrupt}
         onSubmit={onSubmit}
         onCommand={runCommand}
       />
       <box flexDirection="row" justifyContent="space-between" height={1}>
-        <box minWidth={8}>{loading ? <Spinner /> : null}</box>
+        <box flexDirection="row" gap={2} minWidth={8}>
+          {loading ? <Spinner /> : null}
+          {loading && onInterrupt ? (
+            <text attributes={TextAttributes.DIM}>esc interrupt</text>
+          ) : null}
+        </box>
         <text attributes={TextAttributes.DIM}>tab switch mode</text>
       </box>
     </ScreenShell>

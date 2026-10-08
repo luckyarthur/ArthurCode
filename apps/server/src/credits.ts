@@ -74,11 +74,13 @@ export const creditsMiddleware = (opts: {
 export async function spendCredits(opts: {
   userId: string
   modelId: string
-  usage: LanguageModelUsage
+  // Absent when the request never reported usage — an interrupted request.
+  usage?: LanguageModelUsage
 }) {
-  const { inputTokens, outputTokens } = opts.usage
-  // A provider that doesn't report usage would make the request free; charge the
-  // typical-request estimate instead.
+  const { inputTokens, outputTokens } = opts.usage ?? {}
+  // No usage — a provider that doesn't report it, or a request the user
+  // interrupted (the provider still billed the prompt and whatever streamed) —
+  // would make the request free; charge the typical-request estimate instead.
   const credits =
     inputTokens === undefined || outputTokens === undefined
       ? estimateRequestCredits(opts.modelId)

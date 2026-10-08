@@ -27,6 +27,9 @@ interface ChatTextAreaProps {
   modeId?: string;
   // Called on Tab, to switch to the next mode. Omit it and Tab does nothing.
   onCycleMode?: () => void;
+  // Called on Escape while a reply is streaming, to stop it. Present only when
+  // there's something to interrupt; an open popover still takes Escape first.
+  onInterrupt?: () => void;
   placeholder?: string;
   disabled?: boolean;
 }
@@ -37,6 +40,7 @@ export function ChatTextArea({
   modelId,
   modeId,
   onCycleMode,
+  onInterrupt,
   placeholder = "Ask anything…",
   disabled,
 }: ChatTextAreaProps) {
@@ -115,6 +119,10 @@ export function ChatTextArea({
         return true;
       }
       return false; // empty input → let the provider quit
+    }
+    if (onInterrupt) {
+      onInterrupt(); // escape with a reply streaming → stop it
+      return true;
     }
     return false; // escape with nothing to close
   });

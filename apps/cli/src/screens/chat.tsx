@@ -3,6 +3,8 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isTextUIPart, safeValidateUIMessages, type UIMessage } from "ai";
 import { useChatAgent } from "@arthurcode/ai/react";
+import { readMessageMetadata } from "@arthurcode/ai/metadata";
+import { hasContent } from "@arthurcode/ai/history";
 import { useChatConfig } from "../lib/chat-config";
 import { isOutOfCreditsError } from "../lib/billing";
 import { useToast } from "../components/toast";
@@ -112,9 +114,15 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         return;
       }
       const body = await res.json();
+      // Older versions saved a reply even when its turn failed before producing
+      // anything, as a message with no parts — which fails validation and would
+      // make the whole session unopenable. It has nothing to show; skip it.
+      const stored = body.messages.filter(
+        (message) => Array.isArray(message.parts) && message.parts.length > 0,
+      );
       // Stored parts are opaque JSON to the server; validate them as UIMessages
       // here rather than casting, so a malformed row fails loudly, not at render.
-      const result = await safeValidateUIMessages({ messages: body.messages });
+      const result = await safeValidateUIMessages({ messages: stored });
       if (!result.success) {
         abandon("This session's history couldn't be read");
         return;
@@ -136,19 +144,58 @@ function SessionChat({ sessionId }: { sessionId: string }) {
 
   const isBusy = status === "submitted" || status === "streaming";
 
+  // Stop the reply in flight. Aborting the request closes the connection; the
+  // server cancels the model call and saves what had arrived, marked
+  // interrupted — or nothing, if no token had. Mark the live copy the same way,
+  // so the transcript now matches the one a reopened session will show.
+  async function interrupt() {
+    await stop();
+    setMessages((current) => {
+      const last = current.at(-1);
+      // A turn stopped before its reply began leaves the user's message last.
+      if (!last || last.role !== "assistant") return current;
+      if (!hasContent(last)) return current.slice(0, -1);
+      const metadata = { ...readMessageMetadata(last.metadata), interrupted: true };
+      return [...current.slice(0, -1), { ...last, metadata }];
+    });
+  }
+
+  // Sending while a reply streams stops it first — the partial reply stays in
+  // the conversation, marked interrupted — then sends, so two turns never
+  // stream at once.
+  async function submit(text: string) {
+    if (isBusy) await interrupt();
+    sendMessage({ text });
+  }
+
   // The spinner covers both waits: the saved history loading, and a turn in
-  // flight (submitted or streaming).
+  // flight (submitted or streaming). The input stays live during a turn, so the
+  // next message can be typed — or a command run — while the reply streams.
+  const lastId = messages.at(-1)?.id;
   return (
     <SessionShell
       loading={isBusy || !historyLoaded}
-      inputDisabled={isBusy || !historyLoaded}
-      onSubmit={(text) => sendMessage({ text })}
+      inputDisabled={!historyLoaded}
+      onInterrupt={
+        isBusy
+          ? () => {
+              interrupt();
+            }
+          : undefined
+      }
+      onSubmit={(text) => {
+        submit(text);
+      }}
     >
       {messages.map((message) =>
         message.role === "user" ? (
           <UserMessage key={message.id} message={textOf(message)} />
         ) : (
-          <BotMessage key={message.id} message={message} />
+          <BotMessage
+            key={message.id}
+            message={message}
+            streaming={isBusy && message.id === lastId}
+          />
         ),
       )}
       {error && !isOutOfCreditsError(error) && (

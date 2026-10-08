@@ -11,7 +11,9 @@
     "./provider": "./src/provider.ts",
     "./react": "./src/react.ts",
     "./tools": "./src/tools/index.ts",
-    "./tools/runtime": "./src/tools/runtime.ts"
+    "./tools/runtime": "./src/tools/runtime.ts",
+    "./metadata": "./src/metadata.ts",
+    "./history": "./src/history.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.80",
