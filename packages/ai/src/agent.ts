@@ -8,14 +8,17 @@ import { agentTools } from "./tools/index";
 import { resolveModel } from "./provider";
 import { DEFAULT_MODE_ID, getMode, modes } from "./modes";
 
-// Instructions common to every mode. The file tools are declared schema-only
-// (see ./tools) and execute on the CLI, against the directory the user launched
-// it from; the guardrail there confines every operation to that directory, so
-// the model is told nothing outside it is reachable. What the agent may actually
-// *do* is per-mode and appended below (see ./modes).
+// Instructions common to every mode. The tools are declared schema-only (see
+// ./tools) and execute on the CLI, against the directory the user launched it
+// from; the guardrail there confines every file-tool path to that directory, so
+// the model is told nothing outside it is reachable. bash (build mode only) is
+// the exception the guardrail can't cover — a command is not a path — so build
+// mode's instructions tell it to stay inside. What the agent may actually *do* is
+// per-mode and appended below (see ./modes).
 const BASE_INSTRUCTIONS = [
   "You are a coding agent operating inside the user's current working directory.",
-  "Use read_file and list_directory to understand the code before answering.",
+  "Use read_file, list_directory, and grep to understand the code before",
+  "answering — grep to find where something lives, read_file to read it.",
   "All paths are relative to the working directory, and nothing outside it is",
   "reachable — a path that escapes it is rejected. Briefly explain what you did",
   "after using tools.",

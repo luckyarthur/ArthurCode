@@ -15,8 +15,10 @@
 export type ToolName =
   | "read_file"
   | "list_directory"
+  | "grep"
   | "write_file"
-  | "edit_file";
+  | "edit_file"
+  | "bash";
 
 export interface ModeInfo {
   id: string;
@@ -33,19 +35,31 @@ export const modes = [
   {
     id: "build",
     label: "Build",
-    description: "Read, write, and edit files",
-    tools: ["read_file", "list_directory", "write_file", "edit_file"],
+    description: "Read, edit, and run commands",
+    tools: [
+      "read_file",
+      "list_directory",
+      "grep",
+      "write_file",
+      "edit_file",
+      "bash",
+    ],
     instructions: [
       "You may modify the project: write_file to create or overwrite a file,",
       "edit_file (preferred) for targeted changes to an existing one. Read a file",
       "before editing it, and keep edits minimal.",
+      "bash runs a shell command in the working directory — use it to run tests,",
+      "builds, and type checks, and to verify your changes. Keep commands inside",
+      "the working directory, and never run anything destructive (deleting files",
+      "you did not create, force-pushing, rewriting git history) unless the user",
+      "asked for exactly that.",
     ].join("\n"),
   },
   {
     id: "plan",
     label: "Plan",
     description: "Read-only — analyse without changing anything",
-    tools: ["read_file", "list_directory"],
+    tools: ["read_file", "list_directory", "grep"],
     instructions: [
       "You are in plan mode: you have no tools that modify the project, and you",
       "must not ask the user to run changes on your behalf. Read and search as",
