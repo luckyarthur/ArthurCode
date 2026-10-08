@@ -1,0 +1,36 @@
+name: Diction
+options:
+  bundleIdPrefix: com.arthurcode
+  deploymentTarget:
+    # Foundation Models has no back-deployment. AVSpeechSynthesizer would run
+    # happily on iOS 17; the model is what sets the floor.
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+targets:
+  Diction:
+    type: application
+    platform: iOS
+    sources:
+      - path: Diction
+    info:
+      path: Diction/Info.plist
+      properties:
+        CFBundleDisplayName: Diction
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Dark
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.arthurcode.diction
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: YES

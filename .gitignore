@@ -21,4 +21,10 @@ apps/ios-conduit/build/
 apps/ios-aloud/Aloud.xcodeproj/
 apps/ios-aloud/Aloud/Info.plist
 apps/ios-aloud/build/
+apps/ios-margin/Margin.xcodeproj/
+apps/ios-margin/Margin/Info.plist
+apps/ios-margin/build/
+apps/ios-diction/Diction.xcodeproj/
+apps/ios-diction/Diction/Info.plist
+apps/ios-diction/build/
 __pycache__/

@@ -47,3 +47,12 @@ Each was found by probing, and each would have cost a day:
 - **`AVAudioPlayer.rate` caps at 2×**, which disqualifies it for this class of app.
 - **Only `.word` markers are emitted**, never `.sentence`, despite the enum.
 - **`byteSampleOffset` restarts at zero on every `write` call.**
+
+## Related
+
+- **[docs/ios-foundation-models/04 — Directing speech with the model](../ios-foundation-models/04-directing-speech.md)** —
+  what an on-device LLM can and cannot contribute to speech. It cannot synthesise
+  anything; what it can do is work out how text should be *read*, which creates a
+  second string and the problem of mapping marks back to the first. That document
+  extends §2's rejection of SSML here into the case where you rewrite the text
+  yourself.
