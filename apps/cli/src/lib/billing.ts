@@ -30,6 +30,13 @@ export async function startUpgrade(toast: ToastApi): Promise<void> {
   }
 }
 
+// Credits as the user sees them. Requests are billed by the tokens they use, so
+// balances carry fractions (987.42); two places is a fiftieth of a cent, which
+// is as fine as anyone needs to read it.
+export function formatCredits(credits: number): string {
+  return credits.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
 // The server answers a credit-gated route with 402 and a JSON body of
 // { error: "insufficient credits", required, balance }. The AI SDK's transport
 // surfaces a failed response by throwing with the body as the message, so that

@@ -73,7 +73,9 @@ export async function getCreditBalance(userId: string): Promise<CreditBalance> {
 export interface IngestUsageOptions {
   // Our own user id, used as Polar's external customer id.
   externalCustomerId: string;
-  // Credits to spend. Must be a positive integer.
+  // Credits to spend. Positive; fractions are fine — Polar sums consumption as a
+  // decimal (the SDK types consumedUnits as a number but creditedUnits as an
+  // int), so a request can cost 0.12 credits while purchases grant whole ones.
   credits: number;
   // Extra context recorded on the event (e.g. which model or session spent it).
   metadata?: Record<string, string | number | boolean>;
@@ -83,9 +85,9 @@ export interface IngestUsageOptions {
 // the granted units. Validates locally first so an obvious mistake fails here
 // rather than becoming a recorded event we can't take back.
 export async function ingestUsage(opts: IngestUsageOptions): Promise<void> {
-  if (!Number.isInteger(opts.credits) || opts.credits <= 0) {
+  if (!Number.isFinite(opts.credits) || opts.credits <= 0) {
     throw new Error(
-      `ingestUsage: credits must be a positive integer (got ${opts.credits}).`,
+      `ingestUsage: credits must be a positive number (got ${opts.credits}).`,
     );
   }
   const { meterEventName } = paymentsConfig();

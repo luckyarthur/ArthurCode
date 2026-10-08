@@ -1,4 +1,8 @@
-import { models, getCodingAgentProviderLabel } from "@arthurcode/ai/models";
+import {
+  creditRatePer1k,
+  getCodingAgentProviderLabel,
+  models,
+} from "@arthurcode/ai/models";
 import { SearchDialog } from "./search-dialog";
 import { useChatConfig } from "../lib/chat-config";
 
@@ -10,10 +14,13 @@ import { useChatConfig } from "../lib/chat-config";
 export function ModelDialog() {
   const { modelId, setModelId } = useChatConfig();
 
-  // "Anthropic · 9 credits" — what the provider is and what a turn costs, so the
-  // price is visible at the moment of choosing rather than after the fact.
+  // "Anthropic · 0.3 / 1.5 credits per 1k in/out" — who serves it and what it
+  // charges. Requests are billed by tokens used, so the rate is the price;
+  // showing it at the moment of choosing makes the trade visible. Kept short:
+  // with "· current" appended, a longer line wraps and squeezes the label.
   const options = models.map((model) => {
-    const cost = `${model.credits} credit${model.credits === 1 ? "" : "s"}`;
+    const rate = creditRatePer1k(model.id);
+    const cost = `${rate.input} / ${rate.output} credits per 1k in/out`;
     const base = `${getCodingAgentProviderLabel(model.id)} · ${cost}`;
     return {
       id: model.id,

@@ -67,7 +67,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     // the inline error line below.
     onError: (err) => {
       if (isOutOfCreditsError(err)) {
-        toast.error("Out of credits — run /upgrade");
+        toast.error("Not enough credits — run /upgrade");
       }
     },
   });

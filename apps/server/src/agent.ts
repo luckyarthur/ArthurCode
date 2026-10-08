@@ -1,12 +1,14 @@
 import { createChatAgent } from '@arthurcode/ai'
 import { getModel } from '@arthurcode/ai/models'
 import { recordUsage } from './usage-log'
+import { spendCredits } from './credits'
 
 // Server-side wiring for the chat agent. Everything about *the agent* —
 // instructions, tool set, step bound, and which model a modelId maps to — lives
-// in @arthurcode/ai. The server injects only what's its to own: the usage sink
-// (recordUsage, which writes the local audit), keeping Prisma and the audit out
-// of the shared package.
+// in @arthurcode/ai. The server injects only what's its to own: the usage sink,
+// which writes the local token audit (recordUsage) and bills the request for the
+// tokens it used (spendCredits), keeping Prisma and Polar out of the shared
+// package.
 //
 // `modelId` is an argument rather than a constant, so which model a turn runs on
 // is the caller's choice — the route passes whatever the CLI sent (validated
@@ -29,6 +31,7 @@ export function chatAgent(userId: string, modelId: string, modeId?: string) {
         model: modelId,
         usage,
       })
+      spendCredits({ userId, modelId, usage })
     },
   })
 }

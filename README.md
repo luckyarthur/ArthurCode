@@ -219,7 +219,7 @@ Type a message to start a session. Slash commands (press `/` for the list):
 | Command | |
 |---|---|
 | `/login`, `/logout` | Browser sign-in via Clerk (PKCE, no client secret stored). |
-| `/model` | Switch models; shows each one's credit cost. |
+| `/model` | Switch models, mid-session; shows each one's credit rate per 1k tokens. |
 | `/sessions` | Reopen a saved session, with its full history — messages, reasoning, and every tool call. |
 | `/mode` | Switch between build (reads, edits, and runs shell commands) and plan (read and search only). |
 | `/upgrade`, `/usage` | Buy credits; show remaining balance. |
@@ -231,3 +231,7 @@ Type `@` to mention a file from the workspace.
 Every route that touches user data requires authentication, so run `/login`
 before chatting — an unauthenticated request returns 401, and a request without
 enough credits returns 402 with a prompt to run `/upgrade`.
+
+Each request is billed for the tokens it uses, at the rate `/model` shows; $20
+buys 1,000 credits. A turn that calls tools is several requests, each billed for
+its own tokens.

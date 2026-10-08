@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { Dialog } from "./dialog";
 import { client } from "../lib/client";
+import { formatCredits } from "../lib/billing";
 import { useTheme } from "../lib/theme";
 
 // Opened by the /usage command. Reads the caller's metered usage from the
@@ -44,13 +45,13 @@ export function UsageDialog() {
         <box flexDirection="column">
           <box flexDirection="row" gap={1}>
             <text attributes={TextAttributes.BOLD}>
-              {(usage.credited - usage.consumed).toLocaleString()}
+              {formatCredits(usage.credited - usage.consumed)}
             </text>
             <text>credits remaining</text>
           </box>
           <text attributes={TextAttributes.DIM}>
-            {usage.consumed.toLocaleString()} used of{" "}
-            {usage.credited.toLocaleString()} purchased
+            {formatCredits(usage.consumed)} used of{" "}
+            {formatCredits(usage.credited)} purchased
           </text>
           {usage.credited === 0 && (
             <text attributes={TextAttributes.DIM}>

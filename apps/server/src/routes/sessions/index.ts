@@ -2,31 +2,12 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { convertToModelMessages } from 'ai'
 import { prisma } from '@arthurcode/database'
-import { DEFAULT_MODEL_ID, getModelCredits } from '@arthurcode/ai/models'
+import { DEFAULT_MODEL_ID, estimateRequestCredits } from '@arthurcode/ai/models'
 import { chatAgent } from '../../agent'
 import { persistChat } from '../../chat-store'
-import { ingestUsage } from '@arthurcode/payments'
 import { requireAuth, type AuthEnv } from '../../auth'
 import { creditsMiddleware } from '../../credits'
 import { sessionParamSchema, sendMessagesSchema } from './schema'
-
-// Debit what the turn cost — the model's credit price from the registry, the
-// same number the gate above checked. Charged once per successful generation,
-// regardless of how many tool steps it took. Errors are logged and swallowed:
-// by the time this runs the response has already streamed to the user, so a
-// billing hiccup must not surface as a failed turn (same contract as
-// persistChat/recordUsage).
-async function spendMessageCredit(userId: string, modelId: string) {
-  try {
-    await ingestUsage({
-      externalCustomerId: userId,
-      credits: getModelCredits(modelId),
-      metadata: { modelId },
-    })
-  } catch (err) {
-    console.error('billing: failed to ingest usage', err)
-  }
-}
 
 // A route group is a self-contained Hono sub-app, mounted at `/sessions` in
 // `app.ts`, so paths here are relative to that mount. Keep handlers chained off
@@ -92,16 +73,17 @@ export const sessions = new Hono<AuthEnv>()
     '/:id/messages',
     zValidator('param', sessionParamSchema),
     zValidator('json', sendMessagesSchema),
-    // What a turn costs depends on the model, so this gate sits *after* the body
-    // validator and reads the (already validated) model id. Still before any
-    // real work: a caller who can't cover it gets a 402 instead of a model call.
-    // The matching debit is in onFinish below.
+    // What a request costs depends on the model, so this gate sits *after* the
+    // body validator and reads the (already validated) model id. Still before
+    // any real work: a caller who can't cover a typical request on that model
+    // gets a 402 instead of a model call. The debit — for the tokens actually
+    // used — is the agent's usage sink (see ../../agent.ts).
     creditsMiddleware({
       requireCredits: (body) => {
         // Post-validation read: the schema has already constrained modelId to a
         // registry id or undefined, so this narrowing asserts nothing untrusted.
         const { modelId } = (body ?? {}) as { modelId?: string }
-        return getModelCredits(modelId ?? DEFAULT_MODEL_ID)
+        return estimateRequestCredits(modelId ?? DEFAULT_MODEL_ID)
       },
     }),
     async (c) => {
@@ -118,8 +100,8 @@ export const sessions = new Hono<AuthEnv>()
       if (!owned) return c.json({ error: 'not found' }, 404)
       // The agent (agent.ts) owns the instructions, tool set, step bound, and
       // usage logging; the model is chosen per turn by id. The body's modelId is
-      // optional — the CLI has no picker yet — so fall back to the registry
-      // default. An unknown id never reaches here: the schema rejects it with a
+      // optional (an older client may not send it), so fall back to the
+      // registry default. An unknown id never reaches here: the schema rejects it with a
       // 400. `stream` returns a promise, so await it before turning it into the
       // streamed response. Tools have no `execute`, so each call streams to the
       // CLI for client-side execution exactly as before. The userId scopes the
@@ -137,11 +119,6 @@ export const sessions = new Hono<AuthEnv>()
         generateMessageId: () => crypto.randomUUID(),
         onFinish: ({ messages }) => {
           persistChat({ sessionId, userId, messages })
-          // The generation succeeded, so spend the credit the middleware
-          // reserved. Debiting here (not up front) means a failed turn costs the
-          // user nothing. Called as a statement, like persistChat — it handles
-          // its own errors so billing can't break an already-streamed response.
-          spendMessageCredit(userId, modelId ?? DEFAULT_MODEL_ID)
         },
       })
     },
