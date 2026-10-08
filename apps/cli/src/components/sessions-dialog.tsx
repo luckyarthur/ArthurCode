@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { client } from "../lib/client";
 import { SearchDialog, type SearchOption } from "./search-dialog";
 
 // Opened by the /sessions command. Loads saved sessions from the server
-// (GET /sessions) and lists them in the SearchDialog. Selection has no action.
+// (GET /sessions) and lists them in the SearchDialog. Selecting one reopens it:
+// the chat screen loads its saved history and the conversation carries on from
+// there. SearchDialog closes itself on select.
 export function SessionsDialog() {
+  const navigate = useNavigate();
   const [options, setOptions] = useState<SearchOption[]>([]);
 
   useEffect(() => {
@@ -33,7 +37,7 @@ export function SessionsDialog() {
       placeholder="Search sessions…"
       emptyText="No saved sessions yet."
       options={options}
-      onSelect={() => {}}
+      onSelect={(option) => navigate(`/sessions/${option.id}`)}
     />
   );
 }

@@ -29,10 +29,18 @@ export async function persistChat(input: {
       update: { updatedAt: new Date() },
     })
 
+    // Stamp createdAt from each message's position instead of leaving it to the
+    // column default. Postgres's now() is the transaction's start time, so every
+    // row in one createMany would share a timestamp, and a reopened session
+    // (GET /sessions/:id/messages orders by createdAt) could show a reply before
+    // its prompt. Rows already stored are skipped as duplicates and keep their
+    // stamps, so only this turn's new messages take one, each later than the last.
+    const now = Date.now()
     await prisma.message.createMany({
-      data: input.messages.map((message) => ({
+      data: input.messages.map((message, index) => ({
         id: message.id,
         sessionId: input.sessionId,
+        createdAt: new Date(now + index),
         role: message.role,
         // parts/metadata are opaque JSON to us — the AI SDK already validated
         // their shape (safeValidateUIMessages). The cast only bridges the typed

@@ -66,6 +66,25 @@ export const sessions = new Hono<AuthEnv>()
       })),
     })
   })
+  // GET /sessions/:id/messages — a saved session's full history, oldest first, so
+  // the CLI can reopen it as it was: text, reasoning, and every tool call with
+  // its input and output (parts are stored whole). Scoped like the POST below:
+  // an unknown or someone else's id is a 404. Parts go out as stored JSON; the
+  // CLI validates them as UIMessages before rendering.
+  .get('/:id/messages', zValidator('param', sessionParamSchema), async (c) => {
+    const { id } = c.req.valid('param')
+    const session = await prisma.session.findFirst({
+      where: { id, userId: c.get('userId') },
+      select: {
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, role: true, parts: true, metadata: true },
+        },
+      },
+    })
+    if (!session) return c.json({ error: 'not found' }, 404)
+    return c.json({ messages: session.messages })
+  })
   // POST /sessions/:id/messages — the streaming turn (formerly POST /chat). The
   // session id now comes from the path, not the body. Chaining `param` then
   // `json` validators gives the handler a typed id and a typed UIMessage[].

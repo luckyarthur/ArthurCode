@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { TextAttributes } from "@opentui/core";
 import { z } from "zod";
+import { safeValidateUIMessages } from "ai";
 import { useChatAgent } from "@arthurcode/ai/react";
 import { useChatConfig } from "../lib/chat-config";
 import { isOutOfCreditsError } from "../lib/billing";
@@ -24,7 +25,10 @@ export function Chat() {
   const { id } = useParams();
   const theme = useTheme();
   if (!id) return <text fg={theme.danger}>error: missing session id</text>;
-  return <SessionChat sessionId={id} />;
+  // Keyed by id so switching sessions (from /sessions while one is open) mounts
+  // a fresh chat — new transport, new history load — rather than reusing this
+  // one's state under a different id.
+  return <SessionChat key={id} sessionId={id} />;
 }
 
 function SessionChat({ sessionId }: { sessionId: string }) {
@@ -40,7 +44,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
   // the api URL is derived from the typed client so the base URL stays in one
   // place.
-  const { messages, sendMessage, status, error, stop } = useChatAgent({
+  const { messages, setMessages, sendMessage, status, error, stop } = useChatAgent({
     id: sessionId,
     api: client.sessions[":id"].messages
       .$url({ param: { id: sessionId } })
@@ -70,8 +74,40 @@ function SessionChat({ sessionId }: { sessionId: string }) {
 
   const runCommand = useRunCommand();
 
+  // A session opened from Home arrives with the first prompt in router state and
+  // has no history. One reopened from /sessions arrives with neither, so load
+  // what was saved — every message, reasoning step, and tool call — before
+  // taking input, or a reply sent mid-load would be overwritten by the history.
+  const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialInput));
+
+  async function loadHistory() {
+    try {
+      const res = await client.sessions[":id"].messages.$get({
+        param: { id: sessionId },
+      });
+      if (!res.ok) {
+        toast.error("Couldn't load this session");
+        return;
+      }
+      const body = await res.json();
+      // Stored parts are opaque JSON to the server; validate them as UIMessages
+      // here rather than casting, so a malformed row fails loudly, not at render.
+      const result = await safeValidateUIMessages({ messages: body.messages });
+      if (!result.success) {
+        toast.error("This session's history couldn't be read");
+        return;
+      }
+      setMessages(result.data);
+    } catch {
+      toast.error("Server unreachable — couldn't load this session");
+    } finally {
+      setHistoryLoaded(true);
+    }
+  }
+
   useEffect(() => {
     if (initialInput) sendMessage({ text: initialInput });
+    else loadHistory();
     return () => {
       stop(); // abort in-flight request on unmount
     };
@@ -82,6 +118,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   return (
     <ScreenShell>
       <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
+        {!historyLoaded && (
+          <text attributes={TextAttributes.DIM}>loading session…</text>
+        )}
         {messages.map((message) => (
           <ChatMessage key={message.id} message={message} />
         ))}
@@ -95,7 +134,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       <TokenUsage />
       <ChatTextArea
         placeholder="Reply…"
-        disabled={isBusy}
+        disabled={isBusy || !historyLoaded}
         modelId={modelId}
         modeId={modeId}
         onSubmit={(text) => sendMessage({ text })}

@@ -220,7 +220,7 @@ Type a message to start a session. Slash commands (press `/` for the list):
 |---|---|
 | `/login`, `/logout` | Browser sign-in via Clerk (PKCE, no client secret stored). |
 | `/model` | Switch models; shows each one's credit cost. |
-| `/sessions` | Browse saved sessions. |
+| `/sessions` | Reopen a saved session, with its full history — messages, reasoning, and every tool call. |
 | `/mode` | Switch between build (reads, edits, and runs shell commands) and plan (read and search only). |
 | `/upgrade`, `/usage` | Buy credits; show remaining balance. |
 | `/theme` | Switch color theme, with live preview. |
