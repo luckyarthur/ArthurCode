@@ -6,6 +6,7 @@ import { TokenUsage } from "./token-usage";
 import { Spinner } from "./spinner";
 import { useChatConfig } from "../lib/chat-config";
 import { useRunCommand } from "../lib/commands";
+import { modeAccent, useTheme } from "../lib/theme";
 
 // The chat frame both session screens render in — /sessions/new while the
 // session is being created, /sessions/:id once it exists — so the hand-off
@@ -16,10 +17,10 @@ import { useRunCommand } from "../lib/commands";
 //               the bottom and the view follows it as a reply streams in, unless
 //               the user has scrolled up to read. Two props, no scroll maths.
 //   input       the shared ChatTextArea, with the current model and mode.
-//   footer      a spinner while `loading`, on the left — plus "esc interrupt"
-//               when there's a reply to stop; the Tab hint on the right. The
-//               spinner's cell keeps its width when empty, so the hint never
-//               jumps as loading flips.
+//   footer      a spinner while `loading`, in the mode's colour, on the left —
+//               plus "esc interrupt" when there's a reply to stop; the Tab
+//               hint on the right. The spinner's cell keeps its width when
+//               empty, so the hint never jumps as loading flips.
 interface SessionShellProps {
   children?: ReactNode;
   onSubmit: (text: string) => void;
@@ -40,6 +41,7 @@ export function SessionShell({
 }: SessionShellProps) {
   const { modelId, modeId, cycleMode } = useChatConfig();
   const runCommand = useRunCommand();
+  const theme = useTheme();
   return (
     <ScreenShell>
       <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
@@ -60,7 +62,7 @@ export function SessionShell({
       />
       <box flexDirection="row" justifyContent="space-between" height={1}>
         <box flexDirection="row" gap={2} minWidth={8}>
-          {loading ? <Spinner /> : null}
+          {loading ? <Spinner color={modeAccent(theme, modeId)} /> : null}
           {loading && onInterrupt ? (
             <text attributes={TextAttributes.DIM}>esc interrupt</text>
           ) : null}

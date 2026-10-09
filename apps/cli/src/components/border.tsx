@@ -31,12 +31,20 @@ export const SplitBorder = {
 
 // Wraps its children with a single heavy bar down the left edge, in place of a
 // full bordered box. Children own their own layout; this only paints the rule
-// and reserves a column of breathing room between the bar and the content.
-export function Border({ children }: { children: ReactNode }) {
+// (in `color`, a theme value, when given) and reserves a column of breathing
+// room between the bar and the content.
+export function Border({
+  children,
+  color,
+}: {
+  children: ReactNode;
+  color?: string;
+}) {
   return (
     <box
       border={["left"]}
       customBorderChars={SplitBorder.customBorderChars}
+      borderColor={color}
       paddingLeft={1}
     >
       {children}

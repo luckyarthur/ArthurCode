@@ -65,18 +65,21 @@ export const sessions = new Hono<AuthEnv>()
   })
   // GET /sessions — list the caller's saved sessions, most-recently-active
   // first. Only the fields a list view needs; dates as ISO strings so they
-  // survive JSON with honest types for the RPC client.
+  // survive JSON with honest types for the RPC client. updatedAt is the last
+  // turn (persistChat bumps it) — the order of the list, so it's what a list
+  // should show beside each session.
   .get('/', async (c) => {
     const rows = await prisma.session.findMany({
       where: { userId: c.get('userId') },
       orderBy: { updatedAt: 'desc' },
-      select: { id: true, title: true, createdAt: true },
+      select: { id: true, title: true, createdAt: true, updatedAt: true },
     })
     return c.json({
       sessions: rows.map((s) => ({
         id: s.id,
         title: s.title,
         createdAt: s.createdAt.toISOString(),
+        updatedAt: s.updatedAt.toISOString(),
       })),
     })
   })

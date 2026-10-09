@@ -6,7 +6,7 @@ import { Popover } from "./popover";
 import { useCommandPopover } from "../lib/use-command-popover";
 import { useFileMentionPopover } from "../lib/use-file-mention-popover";
 import { useLayer, useLayers } from "../lib/layers";
-import { useTheme } from "../lib/theme";
+import { modeAccent, useTheme } from "../lib/theme";
 import { getModel, getCodingAgentProviderLabel } from "@arthurcode/ai/models";
 import { getMode } from "@arthurcode/ai/modes";
 import type { Command } from "../lib/commands";
@@ -86,6 +86,9 @@ export function ChatTextArea({
       ? `${model.label} · ${providerLabel}`
       : model.label
     : undefined;
+  // The input's rule and the mode label are painted in the mode's colour, so a
+  // switch to plan mode (read-only) shows on the input itself, not just in text.
+  const accent = modeAccent(theme, modeId);
 
   // Tab switches mode — while this input owns the keyboard and no popover is
   // open (Tab means nothing to a popover, but it shouldn't act from behind one).
@@ -157,7 +160,7 @@ export function ChatTextArea({
             )}
           </box>
         )}
-        <Border>
+        <Border color={accent}>
           <box flexDirection="row" gap={1}>
             <text>{">"}</text>
             <textarea
@@ -188,7 +191,7 @@ export function ChatTextArea({
       <box flexDirection="row" justifyContent="space-between" gap={2}>
         <box flexDirection="row" flexShrink={0}>
           {modeLabel && (
-            <text fg={theme.accent} attributes={TextAttributes.BOLD}>
+            <text fg={accent} attributes={TextAttributes.BOLD}>
               {modeLabel.toLowerCase()}
             </text>
           )}

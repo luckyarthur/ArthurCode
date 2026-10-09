@@ -199,9 +199,16 @@ export function commandQuery(input: string): string | null {
 // Commands whose name starts with the keyword (case-insensitive). An empty
 // keyword (just "/") matches them all. This is the keyword filter behind the
 // auto-suggest popover.
+//
+// A keyword that names a command exactly puts that command first, so it's the
+// one highlighted: "/mode" + Enter runs /mode, not /model, which also starts
+// with "mode" and comes earlier in the registry. Otherwise registry order (the
+// sort is stable).
 export function filterCommands(query: string): Command[] {
   const q = query.toLowerCase();
-  return COMMANDS.filter((command) => command.name.toLowerCase().startsWith(q));
+  return COMMANDS.filter((command) =>
+    command.name.toLowerCase().startsWith(q),
+  ).sort((a, b) => Number(b.name === q) - Number(a.name === q));
 }
 
 // Build the command context from the live router + renderer and return a runner.

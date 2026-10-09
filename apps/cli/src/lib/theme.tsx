@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { ModeId } from "@arthurcode/ai/modes";
 import { readConfig, writeConfig } from "./config";
 
 // The single source of truth for every colour the CLI paints. Colours are named
@@ -17,6 +18,10 @@ import { readConfig, writeConfig } from "./config";
 export interface Theme {
   // Foreground text roles.
   accent: string; // interactive / branded text — command list, the "you" label
+  // The accent while in plan mode (read-only). The mode label, the input's rule
+  // and the spinner take it in place of `accent`, so which mode is on is
+  // visible at a glance (see modeAccent below). Distinct from accent by hue.
+  planAccent: string;
   success: string; // positive output — the "assistant" label
   danger: string; // errors and failure states
   muted: string; // secondary text — the first half of the two-tone logo
@@ -42,6 +47,7 @@ export interface Theme {
 // objects of this same shape (see catppuccinMochaTheme below).
 export const defaultTheme: Theme = {
   accent: "cyan",
+  planAccent: "yellow",
   success: "green",
   danger: "red",
   muted: "gray",
@@ -60,6 +66,7 @@ export const defaultTheme: Theme = {
 // colour for contrast against it — so nothing but the values changes.
 export const catppuccinMochaTheme: Theme = {
   accent: "#89dceb", // sky
+  planAccent: "#fab387", // peach
   success: "#a6e3a1", // green
   danger: "#f38ba8", // red
   muted: "#7f849c", // overlay1
@@ -76,6 +83,7 @@ export const catppuccinMochaTheme: Theme = {
 // hex codes.
 export const draculaTheme: Theme = {
   accent: "#bd93f9", // purple
+  planAccent: "#ffb86c", // orange
   success: "#50fa7b", // green
   danger: "#ff5555", // red
   muted: "#6272a4", // comment
@@ -88,6 +96,7 @@ export const draculaTheme: Theme = {
 
 export const nordTheme: Theme = {
   accent: "#88c0d0", // nord8 — frost
+  planAccent: "#ebcb8b", // nord13 — yellow
   success: "#a3be8c", // nord14 — green
   danger: "#bf616a", // nord11 — red
   muted: "#616e88", // comment
@@ -100,6 +109,7 @@ export const nordTheme: Theme = {
 
 export const gruvboxTheme: Theme = {
   accent: "#fabd2f", // yellow
+  planAccent: "#83a598", // blue — accent is already the warm one
   success: "#b8bb26", // green
   danger: "#fb4934", // red
   muted: "#928374", // gray
@@ -112,6 +122,7 @@ export const gruvboxTheme: Theme = {
 
 export const tokyoNightTheme: Theme = {
   accent: "#7aa2f7", // blue
+  planAccent: "#ff9e64", // orange
   success: "#9ece6a", // green
   danger: "#f7768e", // red
   muted: "#565f89", // comment
@@ -134,6 +145,17 @@ export const themes = {
 } satisfies Record<string, Theme>;
 
 export type ThemeName = keyof typeof themes;
+
+// Typed against the mode registry, so renaming the mode is a compile error here
+// rather than plan mode quietly losing its colour.
+const PLAN_MODE: ModeId = "plan";
+
+// The accent for a mode: planAccent in plan mode, accent otherwise. Everything
+// that shows which mode is on — the mode label, the input's rule, the spinner —
+// paints with this, so they change together on Tab.
+export function modeAccent(theme: Theme, modeId: string | undefined): string {
+  return modeId === PLAN_MODE ? theme.planAccent : theme.accent;
+}
 
 // Resolve a theme *name*, falling back to "default" for an unset, blank, or
 // unrecognised value.

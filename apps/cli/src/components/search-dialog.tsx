@@ -192,7 +192,15 @@ export function SearchDialog({
                 >
                   {option.current ? CURRENT_MARKER : " "}
                 </text>
+                {/* Two columns, one line: the label takes the room left over
+                    and is cut short with an ellipsis, the description sits
+                    right-aligned at its full width — so a long session title
+                    can't wrap the row or squeeze its date. */}
                 <text
+                  flexGrow={1}
+                  flexShrink={1}
+                  wrapMode="none"
+                  truncate
                   fg={isSelected ? theme.selectionForeground : undefined}
                   attributes={isSelected ? TextAttributes.BOLD : undefined}
                 >
@@ -200,6 +208,8 @@ export function SearchDialog({
                 </text>
                 {option.description ? (
                   <text
+                    flexShrink={0}
+                    marginLeft={1}
                     fg={isSelected ? theme.selectionForeground : undefined}
                     attributes={isSelected ? undefined : TextAttributes.DIM}
                   >
