@@ -43,7 +43,7 @@ export function migrateLegacyConfigDir(): void {
       existsSync,
     );
     if (!legacy) return;
-    mkdirSync(CONFIG_DIR, { recursive: true });
+    mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
     for (const name of ["config.json", "credentials.json"]) {
       const from = join(legacy, name);
       if (!existsSync(from)) continue;
@@ -92,7 +92,8 @@ export function readConfig(): Config {
 export function writeConfig(patch: Partial<Config>): void {
   try {
     const next = { ...readConfig(), ...patch };
-    mkdirSync(dirname(CONFIG_FILE), { recursive: true });
+    // Owner-only like credentials.ts's, since the directory holds both files.
+    mkdirSync(dirname(CONFIG_FILE), { recursive: true, mode: 0o700 });
     writeFileSync(CONFIG_FILE, `${JSON.stringify(next, null, 2)}\n`);
   } catch (error) {
     debugLog("config write failed", error);

@@ -47,7 +47,9 @@ export function readCredentials(): Credentials | undefined {
 // thrown, so it can't break a login.
 export function saveCredentials(credentials: Credentials): void {
   try {
-    mkdirSync(dirname(CREDENTIALS_FILE), { recursive: true });
+    // Owner-only when we create it (an existing directory keeps its mode): the
+    // file is 0600 regardless, this just keeps its name out of sight too.
+    mkdirSync(dirname(CREDENTIALS_FILE), { recursive: true, mode: 0o700 });
     writeFileSync(
       CREDENTIALS_FILE,
       `${JSON.stringify(credentials, null, 2)}\n`,

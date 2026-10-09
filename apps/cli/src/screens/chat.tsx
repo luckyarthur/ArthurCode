@@ -17,8 +17,8 @@ import {
 } from "../lib/chat-config";
 import { isOutOfCreditsError } from "../lib/billing";
 import { useToast } from "../components/toast";
-import { client } from "../lib/client";
-import { getErrorMessage } from "../lib/http-errors";
+import { authedFetch, client } from "../lib/client";
+import { chatErrorMessage, getErrorMessage } from "../lib/http-errors";
 import {
   displayDirectory,
   LAUNCH_DIR,
@@ -31,7 +31,6 @@ import {
   ErrorMessage,
   UserMessage,
 } from "../components/messages";
-import { getAccessToken } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 
 // The first message and what it was sent under, handed over by /sessions/new
@@ -96,12 +95,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       .$url({ param: { id: sessionId } })
       .toString(),
     // The streaming turn goes through the raw transport (not the RPC client), so
-    // attach the bearer here too. getAccessToken refreshes an expired token
-    // before the request, keeping the authenticated stream in sync with the API.
-    headers: async (): Promise<Record<string, string>> => {
-      const token = await getAccessToken();
-      return token ? { Authorization: `Bearer ${token}` } : {};
-    },
+    // hand it the same authenticated fetch: bearer attached, refreshed and
+    // retried once on a 401.
+    fetch: authedFetch,
     // Which model and mode the turn runs on, merged into every request body. A
     // function, not an object: the transport is built once per session, so a
     // captured value would freeze at mount.
@@ -301,7 +297,7 @@ function SessionChat({ sessionId }: { sessionId: string }) {
         </box>
       )}
       {error && !isOutOfCreditsError(error) && (
-        <ErrorMessage message={error.message} />
+        <ErrorMessage message={chatErrorMessage(error)} />
       )}
       {elsewhere && (
         <ErrorMessage

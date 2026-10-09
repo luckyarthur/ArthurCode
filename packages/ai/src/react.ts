@@ -39,17 +39,17 @@ export function stoppedAtStepLimit(messages: UIMessage[]): boolean {
 export function useChatAgent({
   api,
   id,
-  headers,
+  fetch,
   body,
   onError,
 }: {
   api: string;
   id: string;
-  // Optional per-request headers (may be async) forwarded to the transport — the
-  // CLI passes an `Authorization: Bearer` provider here so the streaming turn is
-  // authenticated. Kept as an injected callback so this package never imports an
+  // The fetch the transport sends with. The CLI passes its authenticated one,
+  // which attaches the bearer token and refreshes it on a 401 — the same
+  // handling every RPC call gets. Injected so this package never imports an
   // app's auth/config (same reason `api` is injected, not derived from a client).
-  headers?: () => Promise<Record<string, string>> | Record<string, string>;
+  fetch?: typeof globalThis.fetch;
   // Extra fields merged into every request body (the transport sends `messages`
   // itself). The CLI passes the turn's `modelId` and `modeId` here. Injected
   // rather than read from the registry inside this package, so the host stays
@@ -85,7 +85,7 @@ export function useChatAgent({
 
   const chat = useChat({
     id,
-    transport: new DefaultChatTransport({ api, headers, body }),
+    transport: new DefaultChatTransport({ api, fetch, body }),
     onError,
     // The server declares the file tools but never runs them; each tool call is
     // executed here, on the user's machine, against the launch directory. The

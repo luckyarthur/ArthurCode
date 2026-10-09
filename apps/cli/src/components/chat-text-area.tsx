@@ -70,7 +70,7 @@ export function ChatTextArea({
   // "/" command vs an "@" mention), so at most one is open at a time.
   const onContentChange = () => {
     popover.onContentChange();
-    fileMention.onContentChange();
+    fileMention.sync();
   };
 
   // "Claude Haiku 4.5 · Anthropic" — both halves come from the shared registry,
@@ -152,7 +152,9 @@ export function ChatTextArea({
               />
             ) : (
               <Popover
-                items={fileMention.items.map((path) => ({ title: path }))}
+                items={fileMention.items.map((candidate) => ({
+                  title: candidate.path,
+                }))}
                 selectedIndex={fileMention.selectedIndex}
                 onHover={fileMention.onHover}
                 onSelect={fileMention.onSelect}
@@ -171,6 +173,7 @@ export function ChatTextArea({
               focused={isTop}
               onSubmit={popover.submit}
               onContentChange={onContentChange}
+              onCursorChange={fileMention.sync}
               keyBindings={[
                 { name: "return", action: "submit" },
                 { name: "kpenter", action: "submit" },

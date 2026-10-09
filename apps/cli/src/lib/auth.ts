@@ -67,7 +67,7 @@ function awaitCallback(port: number, timeoutMs = 120_000): Promise<URL> {
     let settled = false;
     const page = (msg: string) =>
       new Response(
-        `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:3rem;text-align:center"><h2>LiteCode</h2><p>${msg}</p></body>`,
+        `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:3rem;text-align:center"><h2>ArthurCode</h2><p>${msg}</p></body>`,
         { headers: { "content-type": "text/html; charset=utf-8" } },
       );
 
@@ -199,6 +199,16 @@ export async function refresh(): Promise<string | null> {
     return tokens.access_token;
   } catch (error) {
     debugLog("token refresh failed", error);
+    // Clerk refused the refresh token itself — revoked, expired, or signed out
+    // elsewhere — so the saved session can never work again. Forget it: the
+    // user is plainly signed out, rather than every request retrying a dead
+    // token. Any other failure (offline, Clerk down) keeps it for next time.
+    if (
+      error instanceof client.ResponseBodyError &&
+      error.error === "invalid_grant"
+    ) {
+      clearCredentials();
+    }
     return null;
   }
 }

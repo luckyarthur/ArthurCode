@@ -11,6 +11,12 @@ import { createRemoteJWKSet, jwtVerify } from 'jose'
 // group is `new Hono<AuthEnv>()` so that access is typed.
 export type AuthEnv = { Variables: { userId: string } }
 
+// What a 401 says. The CLI shows the server's { error } as is, so it names the
+// fix: no token means never signed in (or signed out); a token that fails
+// verification has expired or been revoked.
+const SIGNED_OUT = 'Sign in first — run /login'
+const EXPIRED = 'Your sign-in has expired — run /login'
+
 // The OIDC issuer, e.g. https://<instance>.clerk.accounts.dev. Clerk publishes
 // its signing keys at <issuer>/.well-known/jwks.json. CLERK_OAUTH_CLIENT_ID is
 // optional: set it to also pin the token audience.
@@ -32,20 +38,20 @@ export const requireAuth = createMiddleware<AuthEnv>(async (c, next) => {
   }
   const header = c.req.header('Authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-  if (!token) return c.json({ error: 'unauthorized' }, 401)
+  if (!token) return c.json({ error: SIGNED_OUT }, 401)
 
   try {
     const { payload } = await jwtVerify(token, keySet(ISSUER), {
       issuer: ISSUER,
       ...(AUDIENCE ? { audience: AUDIENCE } : {}),
     })
-    if (!payload.sub) return c.json({ error: 'unauthorized' }, 401)
+    if (!payload.sub) return c.json({ error: EXPIRED }, 401)
     c.set('userId', payload.sub)
   } catch {
     // Bad signature / issuer / expiry. Clerk mints JWT access tokens by default;
     // if an instance is configured for opaque tokens instead, swap this for a
     // GET <issuer>/oauth/userinfo introspection call with the bearer.
-    return c.json({ error: 'unauthorized' }, 401)
+    return c.json({ error: EXPIRED }, 401)
   }
 
   await next()
