@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { z } from "zod";
 import { DEFAULT_MODEL_ID } from "@arthurcode/ai/models";
 import { DEFAULT_MODE_ID, modes } from "@arthurcode/ai/modes";
 
@@ -22,6 +23,17 @@ import { DEFAULT_MODE_ID, modes } from "@arthurcode/ai/modes";
 //     freeze at whatever the model was on mount; going through the ref means a
 //     turn always sends the model that's selected right now.
 
+// What a message is sent under: the model and mode selected when Enter was
+// pressed. It travels with the message — through /sessions/new's router state
+// to the chat screen, and onto the message itself — and the whole turn runs on
+// it, every request of its tool loop included. So Tab or /model pressed while a
+// reply is coming applies to the next message, not the rest of this one.
+export const turnConfigSchema = z.object({
+  modelId: z.string(),
+  modeId: z.string(),
+});
+export type TurnConfig = z.infer<typeof turnConfigSchema>;
+
 export interface ChatConfigValue {
   modelId: string;
   setModelId: (modelId: string) => void;
@@ -35,6 +47,8 @@ export interface ChatConfigValue {
   // Current model id, read through a ref — never stale, safe inside callbacks
   // that were created on an earlier render.
   getModelId: () => string;
+  // Both, as of now — what a message being sent right now is sent under.
+  snapshot: () => TurnConfig;
 }
 
 const ChatConfigContext = createContext<ChatConfigValue | null>(null);
@@ -81,6 +95,11 @@ export function ChatConfigProvider({
     if (next) setModeId(next.id);
   }, [setModeId]);
 
+  const snapshot = useCallback(
+    () => ({ modelId: modelIdRef.current, modeId: modeIdRef.current }),
+    [],
+  );
+
   const value = useMemo<ChatConfigValue>(
     () => ({
       modelId,
@@ -90,8 +109,18 @@ export function ChatConfigProvider({
       setModeId,
       getModeId,
       cycleMode,
+      snapshot,
     }),
-    [modelId, setModelId, getModelId, modeId, setModeId, getModeId, cycleMode],
+    [
+      modelId,
+      setModelId,
+      getModelId,
+      modeId,
+      setModeId,
+      getModeId,
+      cycleMode,
+      snapshot,
+    ],
   );
 
   return (

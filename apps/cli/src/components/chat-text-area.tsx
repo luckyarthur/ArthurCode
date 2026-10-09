@@ -27,7 +27,7 @@ interface ChatTextAreaProps {
   modeId?: string;
   // Called on Tab, to switch to the next mode. Omit it and Tab does nothing.
   onCycleMode?: () => void;
-  // Called on Escape while a reply is streaming, to stop it. Present only when
+  // Called on Escape while a turn is running, to stop it. Present only when
   // there's something to interrupt; an open popover still takes Escape first.
   onInterrupt?: () => void;
   placeholder?: string;

@@ -1,32 +1,14 @@
-import { readdir, stat } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { stat } from "node:fs/promises";
+import { basename, relative } from "node:path";
 import { executor } from "../executor";
+import { walk } from "../walk";
 import { MAX_READ_BYTES, ROOT, resolveWithinCwd } from "../workspace";
 import { grep } from "./definition";
-
-// Directories never worth searching: dependencies and build output. Hidden
-// entries (.git, .next, .env, …) are skipped separately, by their leading dot.
-const SKIP_DIRS = new Set(["node_modules", "dist", "build"]);
 
 // Bounds on what one search hands back to the model, so a broad pattern can't
 // flood its context. Past the cap the result says `truncated` instead.
 const MAX_MATCHES = 100;
 const MAX_LINE_CHARS = 300;
-
-// Every regular file at or below `dir`, depth-first. Symlinks are skipped, not
-// followed: following one could leave the working directory or loop forever.
-async function* walk(dir: string): AsyncGenerator<string> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.name.startsWith(".")) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) yield* walk(full);
-    } else if (entry.isFile()) {
-      yield full;
-    }
-  }
-}
 
 async function* only(file: string): AsyncGenerator<string> {
   yield file;

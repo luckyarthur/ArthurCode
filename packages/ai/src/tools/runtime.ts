@@ -10,7 +10,8 @@ import { executeWriteFile } from "./write-file/execute";
 import { executeEditFile } from "./edit-file/execute";
 import { executeListDirectory } from "./list-directory/execute";
 import { executeGrep } from "./grep/execute";
-import { executeBash } from "./bash/execute";
+import { executeGlob } from "./glob/execute";
+import { executeBash, killRunningCommands } from "./bash/execute";
 
 type ToolOutput<K extends ToolName> = InferToolOutput<(typeof agentTools)[K]>;
 
@@ -25,8 +26,17 @@ const executors: {
   edit_file: executeEditFile,
   list_directory: executeListDirectory,
   grep: executeGrep,
+  glob: executeGlob,
   bash: executeBash,
 };
+
+// Cut short any tool calls still running, because the turn was stopped. Only a
+// bash command can run long enough to matter — the file tools finish in
+// milliseconds — and a killed one completes at once, so the chat isn't left
+// waiting on a result nobody will use.
+export function stopRunningTools(): void {
+  killRunningCommands();
+}
 
 function isToolName(name: string): name is ToolName {
   return name in executors;

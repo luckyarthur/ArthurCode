@@ -1,11 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isTextUIPart, safeValidateUIMessages, type UIMessage } from "ai";
-import { useChatAgent } from "@arthurcode/ai/react";
+import { TextAttributes } from "@opentui/core";
+import {
+  MAX_TURN_STEPS,
+  stoppedAtStepLimit,
+  useChatAgent,
+} from "@arthurcode/ai/react";
 import { readMessageMetadata } from "@arthurcode/ai/metadata";
 import { hasContent } from "@arthurcode/ai/history";
-import { useChatConfig } from "../lib/chat-config";
+import {
+  turnConfigSchema,
+  useChatConfig,
+  type TurnConfig,
+} from "../lib/chat-config";
 import { isOutOfCreditsError } from "../lib/billing";
 import { useToast } from "../components/toast";
 import { client } from "../lib/client";
@@ -25,9 +34,13 @@ import {
 import { getAccessToken } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 
-// The first message, handed over by /sessions/new once it has created the
-// session. Absent when the session was reopened from /sessions instead.
-const chatStateSchema = z.object({ message: z.string() });
+// The first message and what it was sent under, handed over by /sessions/new
+// once it has created the session. Absent when the session was reopened from
+// /sessions instead.
+const chatStateSchema = z.object({
+  message: z.string(),
+  turn: turnConfigSchema,
+});
 
 // A user message's text. They only ever carry text parts, but read them as
 // parts rather than assuming the shape.
@@ -54,9 +67,14 @@ export function Chat() {
 function SessionChat({ sessionId }: { sessionId: string }) {
   const parsed = chatStateSchema.safeParse(useLocation().state);
   const initialInput = parsed.success ? parsed.data.message : "";
-  // Read through refs for the transport, which must not capture a stale value;
-  // SessionShell reads the reactive values for the footer itself.
-  const { getModelId, getModeId } = useChatConfig();
+  const { snapshot } = useChatConfig();
+  // The model and mode the current turn runs on, fixed when its message was
+  // sent (see TurnConfig). Every request of the turn reads it — the first, and
+  // each one that carries a tool result back — so switching either mid-turn
+  // changes the next message, not the rest of this one.
+  const turnRef = useRef<TurnConfig>(
+    parsed.success ? parsed.data.turn : snapshot(),
+  );
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -64,7 +82,15 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // @arthurcode/ai. We only inject this session's id and its message endpoint;
   // the api URL is derived from the typed client so the base URL stays in one
   // place.
-  const { messages, setMessages, sendMessage, status, error, stop } = useChatAgent({
+  const {
+    messages,
+    setMessages,
+    sendMessage,
+    status,
+    error,
+    stop,
+    toolsRunning,
+  } = useChatAgent({
     id: sessionId,
     api: client.sessions[":id"].messages
       .$url({ param: { id: sessionId } })
@@ -76,11 +102,10 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       const token = await getAccessToken();
       return token ? { Authorization: `Bearer ${token}` } : {};
     },
-    // Which model the turn runs on, merged into every request body. A function,
-    // not an object: the transport is built once per session, so a captured
-    // value would freeze at mount. getModelId() reads a ref, so switching model
-    // mid-session (via /model) takes effect on the very next submit.
-    body: () => ({ modelId: getModelId(), modeId: getModeId() }),
+    // Which model and mode the turn runs on, merged into every request body. A
+    // function, not an object: the transport is built once per session, so a
+    // captured value would freeze at mount.
+    body: () => turnRef.current,
     // A credit-gated turn fails with 402 and a JSON body the transport surfaces
     // as the error message. Translate that into an actionable toast instead of
     // letting a raw payload reach the transcript; anything else falls through to
@@ -151,8 +176,15 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     }
   }
 
+  // Send a message as a new turn under `turn`, which goes on the message too —
+  // so it shows (and reopens) in the colour of the mode it was sent in.
+  function send(text: string, turn: TurnConfig) {
+    turnRef.current = turn;
+    sendMessage({ text, metadata: turn });
+  }
+
   useEffect(() => {
-    if (initialInput) sendMessage({ text: initialInput });
+    if (initialInput) send(initialInput, turnRef.current);
     else loadHistory();
     return () => {
       stop(); // abort in-flight request on unmount
@@ -160,13 +192,36 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   }, []);
 
   const isBusy = status === "submitted" || status === "streaming";
+  // A turn is still going while a request is in flight — which, to the SDK,
+  // includes a tool running mid-stream — and also while a tool's result is
+  // still being handed over after the stream ended, before the next request
+  // starts. toolsRunning covers that gap, so the spinner and footer don't flicker
+  // "done" between the steps of one turn.
+  const turnActive = isBusy || toolsRunning;
 
-  // Stop the reply in flight. Aborting the request closes the connection; the
-  // server cancels the model call and saves what had arrived, marked
-  // interrupted — or nothing, if no token had. Mark the live copy the same way,
-  // so the transcript now matches the one a reopened session will show.
-  async function interrupt() {
-    await stop();
+  // A stop in progress, and the message (if any) to send once it's done. After
+  // stop() the turn takes a moment to wind down — a cut-short tool call still
+  // completing, the stream unwinding — and the chat SDK may write to the reply
+  // until it has. Touching the reply, or starting another request, before then
+  // races it: the old reply gets written over the new one. So both wait for the
+  // turn to settle (the effect below).
+  const [stopping, setStopping] = useState<{
+    next?: { text: string; turn: TurnConfig };
+  } | null>(null);
+
+  // Stop the turn. Aborting the request closes the connection; the server
+  // cancels the model call and saves what had arrived, marked interrupted — or
+  // nothing, if no token had. A running command is killed, and the turn
+  // doesn't carry on after it.
+  function interrupt() {
+    stop();
+    setStopping((current) => current ?? {});
+  }
+
+  useEffect(() => {
+    if (!stopping || turnActive) return;
+    // Settled. Mark the live copy of the reply interrupted too, so the
+    // transcript matches the one a reopened session will show.
     setMessages((current) => {
       const last = current.at(-1);
       // A turn stopped before its reply began leaves the user's message last.
@@ -175,53 +230,75 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       const metadata = { ...readMessageMetadata(last.metadata), interrupted: true };
       return [...current.slice(0, -1), { ...last, metadata }];
     });
-  }
+    if (stopping.next) send(stopping.next.text, stopping.next.turn);
+    setStopping(null);
+  }, [stopping, turnActive]);
 
-  // Sending while a reply streams stops it first — the partial reply stays in
-  // the conversation, marked interrupted — then sends, so two turns never
-  // stream at once.
-  async function submit(text: string) {
+  // Sending mid-turn stops the turn first — the partial reply stays in the
+  // conversation, marked interrupted — then sends once it has stopped, so two
+  // turns never run at once. The new turn runs on the model and mode selected
+  // now. A second message sent while the first waits joins it rather than
+  // replacing it.
+  function submit(text: string) {
     // Read-only (see `elsewhere`): the notice in the transcript says why.
     if (elsewhere) {
       toast.error(`Not sent — this session belongs to ${projectName(elsewhere)}`);
       return;
     }
-    if (isBusy) await interrupt();
-    sendMessage({ text });
+    if (!turnActive && !stopping) {
+      send(text, snapshot());
+      return;
+    }
+    stop();
+    setStopping((current) => ({
+      next: {
+        text: current?.next ? `${current.next.text}\n\n${text}` : text,
+        turn: snapshot(),
+      },
+    }));
   }
 
   // The spinner covers both waits: the saved history loading, and a turn in
-  // flight (submitted or streaming). The input stays live during a turn, so the
-  // next message can be typed — or a command run — while the reply streams.
+  // progress (a request in flight, or a tool running). The input stays live
+  // during a turn, so the next message can be typed — or a command run — while
+  // the reply comes in.
   const lastId = messages.at(-1)?.id;
   return (
     <SessionShell
-      loading={isBusy || !historyLoaded}
+      loading={turnActive || !historyLoaded}
       inputDisabled={!historyLoaded}
       placeholder={
         elsewhere ? "Read-only here — /new starts one in this directory" : undefined
       }
-      onInterrupt={
-        isBusy
-          ? () => {
-              interrupt();
-            }
-          : undefined
-      }
-      onSubmit={(text) => {
-        submit(text);
-      }}
+      onInterrupt={turnActive ? interrupt : undefined}
+      onSubmit={submit}
     >
-      {messages.map((message) =>
+      {messages.map((message, index) =>
         message.role === "user" ? (
-          <UserMessage key={message.id} message={textOf(message)} />
+          <UserMessage
+            key={message.id}
+            message={textOf(message)}
+            // Messages saved before they carried their mode fall back to the
+            // mode of the reply they got.
+            modeId={
+              readMessageMetadata(message.metadata).modeId ??
+              readMessageMetadata(messages[index + 1]?.metadata).modeId
+            }
+          />
         ) : (
           <BotMessage
             key={message.id}
             message={message}
-            streaming={isBusy && message.id === lastId}
+            live={turnActive && message.id === lastId}
           />
         ),
+      )}
+      {!turnActive && stoppedAtStepLimit(messages) && (
+        <box paddingX={3}>
+          <text attributes={TextAttributes.DIM}>
+            {`Stopped after ${MAX_TURN_STEPS} steps — send a message to let it carry on.`}
+          </text>
+        </box>
       )}
       {error && !isOutOfCreditsError(error) && (
         <ErrorMessage message={error.message} />

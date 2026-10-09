@@ -4,6 +4,7 @@ import { writeFile } from "./write-file/definition";
 import { editFile } from "./edit-file/definition";
 import { listDirectory } from "./list-directory/definition";
 import { grep } from "./grep/definition";
+import { glob } from "./glob/definition";
 import { bash } from "./bash/definition";
 
 // Server-safe tools entrypoint (the package's "." chain via agent.ts, and the
@@ -33,6 +34,7 @@ export const agentTools = {
   edit_file: editFile,
   list_directory: listDirectory,
   grep,
+  glob,
   bash,
 } satisfies ToolSet;
 

@@ -136,7 +136,8 @@ export const sessions = new Hono<AuthEnv>()
       // a 404 — we don't reveal that it exists.
       const owned = await prisma.session.findFirst({
         where: { id: sessionId, userId },
-        select: { id: true },
+        // cwd: the directory the session's tools run in, told to the model.
+        select: { id: true, cwd: true },
       })
       if (!owned) return c.json({ error: 'not found' }, 404)
       // The agent (agent.ts) owns the instructions, tool set, step bound, and
@@ -161,7 +162,7 @@ export const sessions = new Hono<AuthEnv>()
       // Set by onError if the model call fails, read back by onFinish.
       let failure: string | undefined
 
-      const result = await chatAgent(userId, turnModelId, modeId).stream({
+      const result = await chatAgent(userId, turnModelId, modeId, owned.cwd).stream({
         // historyForModel drops failed and empty replies (@arthurcode/ai/history);
         // ignoreIncompleteToolCalls drops a tool call whose result never came
         // back — the CLI quit mid-tool — which providers would reject.

@@ -3,6 +3,8 @@ import { z } from "zod";
 // What the server stamps on each assistant message (routes/sessions, via
 // messageMetadata and onFinish) and stores with it, and what the CLI reads back
 // to label the reply (BotMessage). One schema, so the two sides can't drift.
+// A user message carries modelId and modeId too — what it was sent under, set
+// by the CLI when sending — so it can be drawn in its mode's colour.
 //
 // Every field is optional: a reply saved before a field existed simply lacks
 // it, and a reply still streaming has only what's arrived so far.

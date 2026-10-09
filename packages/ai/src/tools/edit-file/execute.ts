@@ -29,9 +29,13 @@ export const executeEditFile = executor(editFile.inputSchema, async (input) => {
     );
   }
 
+  // Spliced by index rather than with String.replace, whose replacement string
+  // treats `$&`, `$'`, `$$` and friends as patterns — new code containing them
+  // (shell, regexes, templates) would be silently rewritten.
+  const at = content.indexOf(old_string);
   const updated = replace_all
     ? content.split(old_string).join(new_string)
-    : content.replace(old_string, new_string);
+    : content.slice(0, at) + new_string + content.slice(at + old_string.length);
 
   await Bun.write(abs, updated);
   return { path: input.path, replacements: replace_all ? count : 1 };

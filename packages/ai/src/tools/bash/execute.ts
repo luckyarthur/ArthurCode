@@ -53,6 +53,12 @@ function killGroup(pid: number) {
   }
 }
 
+// Kill every command still running — the user stopped the turn. Each call then
+// completes as usual (exitCode null), so nothing is left waiting on it.
+export function killRunningCommands(): void {
+  for (const pid of running) killGroup(pid);
+}
+
 export const executeBash = executor(
   bash.inputSchema,
   (input) =>

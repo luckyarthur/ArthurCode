@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { TextAttributes } from "@opentui/core";
 import { AsciiArt } from "../components/ascii-art";
 import { ServerStatus } from "../components/server-status";
 import { TokenUsage } from "../components/token-usage";
@@ -12,13 +13,15 @@ export function Home() {
   const runCommand = useRunCommand();
   // Home shows the same model footer as the chat screen, so /model can be used
   // before the first message and the choice carries into the session.
-  const { modelId, modeId, cycleMode } = useChatConfig();
+  const { modelId, modeId, cycleMode, snapshot } = useChatConfig();
 
   // Navigate at once — no waiting on the server here. /sessions/new shows the
   // message straight away and creates the session in the background (see
   // screens/new-session.tsx), so submitting never freezes the prompt.
+  // The model and mode go along as they are now (see TurnConfig): the message
+  // runs on what was showing when Enter was pressed.
   function startSession(text: string) {
-    navigate("/sessions/new", { state: { message: text } });
+    navigate("/sessions/new", { state: { message: text, turn: snapshot() } });
   }
 
   // The logo and the prompt are one centred group — the prompt sits right under
@@ -42,6 +45,11 @@ export function Home() {
             onSubmit={startSession}
             onCommand={runCommand}
           />
+          {/* The same hint the session screen's footer gives, so Tab is
+              discoverable before the first message too. */}
+          <box flexDirection="row" justifyContent="flex-end">
+            <text attributes={TextAttributes.DIM}>tab switch mode</text>
+          </box>
         </box>
       </box>
       <ServerStatus />

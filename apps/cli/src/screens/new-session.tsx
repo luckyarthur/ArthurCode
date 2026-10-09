@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { sessionTitle } from "@arthurcode/shared";
 import { client } from "../lib/client";
+import { turnConfigSchema, useChatConfig, type TurnConfig } from "../lib/chat-config";
 import { LAUNCH_DIR } from "../lib/session-directory";
 import { getErrorMessage } from "../lib/http-errors";
 import { SessionShell } from "../components/session-shell";
@@ -19,8 +20,12 @@ import { ErrorMessage, UserMessage } from "../components/messages";
 // on, so the chat screen sends it as the first turn. Replace, not push: there's
 // nothing to come back to here.
 
-// Router state is untyped (`any`), so validate it rather than cast it.
-const newSessionStateSchema = z.object({ message: z.string().min(1) });
+// Router state is untyped (`any`), so validate it rather than cast it. `turn`
+// is the model and mode the message was sent under (see TurnConfig).
+const newSessionStateSchema = z.object({
+  message: z.string().min(1),
+  turn: turnConfigSchema,
+});
 
 export function NewSession() {
   const location = useLocation();
@@ -36,11 +41,24 @@ export function NewSession() {
 
   // Keyed by the history entry: a retry navigates here again with a new
   // message, which remounts this and starts a fresh attempt.
-  return <CreateSession key={location.key} message={parsed.data.message} />;
+  return (
+    <CreateSession
+      key={location.key}
+      message={parsed.data.message}
+      turn={parsed.data.turn}
+    />
+  );
 }
 
-function CreateSession({ message }: { message: string }) {
+function CreateSession({
+  message,
+  turn,
+}: {
+  message: string;
+  turn: TurnConfig;
+}) {
   const navigate = useNavigate();
+  const { snapshot } = useChatConfig();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,7 +89,10 @@ function CreateSession({ message }: { message: string }) {
         }
         const { id } = await res.json();
         if (!cancelled) {
-          navigate(`/sessions/${id}`, { replace: true, state: { message } });
+          navigate(`/sessions/${id}`, {
+            replace: true,
+            state: { message, turn },
+          });
         }
       } catch {
         // fetch rejects when the server is down, rather than returning a non-ok
@@ -94,10 +115,13 @@ function CreateSession({ message }: { message: string }) {
       inputDisabled={!error}
       placeholder={error ? "Send again…" : undefined}
       onSubmit={(text) => {
-        navigate("/sessions/new", { replace: true, state: { message: text } });
+        navigate("/sessions/new", {
+          replace: true,
+          state: { message: text, turn: snapshot() },
+        });
       }}
     >
-      <UserMessage message={message} />
+      <UserMessage message={message} modeId={turn.modeId} />
       {error && <ErrorMessage message={error} />}
     </SessionShell>
   );

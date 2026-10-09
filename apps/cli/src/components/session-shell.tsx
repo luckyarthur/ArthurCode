@@ -18,7 +18,7 @@ import { modeAccent, useTheme } from "../lib/theme";
 //               the user has scrolled up to read. Two props, no scroll maths.
 //   input       the shared ChatTextArea, with the current model and mode.
 //   footer      a spinner while `loading`, in the mode's colour, on the left —
-//               plus "esc interrupt" when there's a reply to stop; the Tab
+//               plus "esc interrupt" when there's a turn to stop; the Tab
 //               hint on the right. The spinner's cell keeps its width when
 //               empty, so the hint never jumps as loading flips.
 interface SessionShellProps {

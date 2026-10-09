@@ -16,6 +16,7 @@ export type ToolName =
   | "read_file"
   | "list_directory"
   | "grep"
+  | "glob"
   | "write_file"
   | "edit_file"
   | "bash";
@@ -40,6 +41,7 @@ export const modes = [
       "read_file",
       "list_directory",
       "grep",
+      "glob",
       "write_file",
       "edit_file",
       "bash",
@@ -59,7 +61,7 @@ export const modes = [
     id: "plan",
     label: "Plan",
     description: "Read-only — analyse without changing anything",
-    tools: ["read_file", "list_directory", "grep"],
+    tools: ["read_file", "list_directory", "grep", "glob"],
     instructions: [
       "You are in plan mode: you have no tools that modify the project, and you",
       "must not ask the user to run changes on your behalf. Read and search as",
