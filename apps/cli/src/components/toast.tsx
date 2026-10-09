@@ -188,6 +188,18 @@ export function ToastViewport({ toasts }: { toasts: ToastRecord[] }) {
 // colour. No glyph, no close button; it leaves on its timer.
 function Toast({ toast, maxWidth }: { toast: ToastRecord; maxWidth: number }) {
   const theme = useTheme();
+  // The message gets an explicit width — its widest line, capped at what fits
+  // inside the frame — and the frame sizes itself around it. Neither layout
+  // alternative wraps: `width="100%"` resolves against the viewport column,
+  // which has no width of its own, so the text keeps its one-line width and
+  // runs past the right rule; and left to shrink-to-fit, OpenTUI 0.2.15
+  // measures text sized "at most N wide" as one row tall, so it wraps but every
+  // line after the first is clipped. A fixed width is measured exactly: the
+  // text wraps there and reports all its lines.
+  const textWidth = Math.max(
+    1,
+    Math.min(maxWidth - FRAME_WIDTH, widestLine(toast.message)),
+  );
   return (
     <box
       backgroundColor={theme.surface}
@@ -200,13 +212,21 @@ function Toast({ toast, maxWidth }: { toast: ToastRecord; maxWidth: number }) {
       paddingRight={2}
       paddingTop={1}
       paddingBottom={1}
-      maxWidth={maxWidth}
     >
-      <text wrapMode="word" width="100%">
+      <text wrapMode="word" width={textWidth}>
         {toast.message}
       </text>
     </box>
   );
+}
+
+// Columns the frame takes around the message: a ┃ rule and two columns of
+// padding on each side.
+const FRAME_WIDTH = 6;
+
+// The message's widest line in terminal columns (wide characters count two).
+function widestLine(message: string): number {
+  return Math.max(...message.split("\n").map((line) => Bun.stringWidth(line)));
 }
 
 // Variant → theme colour, by role. "default"/"info" share the accent; success
