@@ -10,6 +10,12 @@ import { isOutOfCreditsError } from "../lib/billing";
 import { useToast } from "../components/toast";
 import { client } from "../lib/client";
 import { getErrorMessage } from "../lib/http-errors";
+import {
+  displayDirectory,
+  LAUNCH_DIR,
+  projectName,
+  sessionPlace,
+} from "../lib/session-directory";
 import { SessionShell } from "../components/session-shell";
 import {
   BotMessage,
@@ -92,6 +98,14 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // taking input, or a reply sent mid-load would be overwritten by the history.
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialInput));
 
+  // The directory a reopened session started in, when that isn't this one. Its
+  // tools would run here instead — against a project its history knows nothing
+  // about — so it opens read-only: the history shows, messages aren't sent,
+  // commands still run. Set from the cwd the history load returns, so it holds
+  // however /sessions/:id was reached. A new session (initialInput) was just
+  // created here; one with no recorded cwd is unknown, not held back.
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+
   // A session that can't be opened — gone, someone else's, unreadable, or the
   // server is down — leaves a dead screen that would only fail again on send.
   // Say why and go back to Home, replacing this entry.
@@ -126,6 +140,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       if (!result.success) {
         abandon("This session's history couldn't be read");
         return;
+      }
+      if (body.cwd && sessionPlace(body.cwd) === "elsewhere") {
+        setElsewhere(body.cwd);
       }
       setMessages(result.data);
       setHistoryLoaded(true);
@@ -164,6 +181,11 @@ function SessionChat({ sessionId }: { sessionId: string }) {
   // the conversation, marked interrupted — then sends, so two turns never
   // stream at once.
   async function submit(text: string) {
+    // Read-only (see `elsewhere`): the notice in the transcript says why.
+    if (elsewhere) {
+      toast.error(`Not sent — this session belongs to ${projectName(elsewhere)}`);
+      return;
+    }
     if (isBusy) await interrupt();
     sendMessage({ text });
   }
@@ -176,6 +198,9 @@ function SessionChat({ sessionId }: { sessionId: string }) {
     <SessionShell
       loading={isBusy || !historyLoaded}
       inputDisabled={!historyLoaded}
+      placeholder={
+        elsewhere ? "Read-only here — /new starts one in this directory" : undefined
+      }
       onInterrupt={
         isBusy
           ? () => {
@@ -200,6 +225,11 @@ function SessionChat({ sessionId }: { sessionId: string }) {
       )}
       {error && !isOutOfCreditsError(error) && (
         <ErrorMessage message={error.message} />
+      )}
+      {elsewhere && (
+        <ErrorMessage
+          message={`This session started in ${displayDirectory(elsewhere)}. Its tools would run here, in ${displayDirectory(LAUNCH_DIR)}, so it's read-only — run arthurcode there to carry it on.`}
+        />
       )}
     </SessionShell>
   );

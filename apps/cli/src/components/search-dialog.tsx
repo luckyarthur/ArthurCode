@@ -26,6 +26,9 @@ export interface SearchOption {
   // The option in effect right now (the active theme, model, or mode), marked
   // with a ● so it stays findable while the highlight moves elsewhere.
   current?: boolean;
+  // Shown dimmed: still selectable, but set apart from the rest (a session
+  // from another directory, which opens read-only).
+  dimmed?: boolean;
 }
 
 interface SearchDialogProps {
@@ -202,7 +205,13 @@ export function SearchDialog({
                   wrapMode="none"
                   truncate
                   fg={isSelected ? theme.selectionForeground : undefined}
-                  attributes={isSelected ? TextAttributes.BOLD : undefined}
+                  attributes={
+                    isSelected
+                      ? TextAttributes.BOLD
+                      : option.dimmed
+                        ? TextAttributes.DIM
+                        : undefined
+                  }
                 >
                   {option.label}
                 </text>

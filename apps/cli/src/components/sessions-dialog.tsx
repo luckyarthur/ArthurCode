@@ -3,13 +3,17 @@ import { matchPath, useLocation, useNavigate } from "react-router";
 import { formatDistanceToNowStrict } from "date-fns";
 import { client } from "../lib/client";
 import { getErrorMessage } from "../lib/http-errors";
+import { projectName, sessionPlace } from "../lib/session-directory";
 import { useDialog } from "./dialog";
 import { useToast } from "./toast";
 import { SearchDialog, type SearchOption } from "./search-dialog";
 
 // Opened by the /sessions command. Loads saved sessions from the server
 // (GET /sessions, most recently active first) and lists them in the
-// SearchDialog, each with how long ago it was last used. Selecting one reopens
+// SearchDialog, each with the project it ran in and how long ago it was last
+// used. Sessions from this directory come first; the rest are dimmed, since
+// their tools would run here rather than where they started, so the chat
+// screen opens them read-only (lib/session-directory). Selecting one reopens
 // it: the chat screen loads its saved history and the conversation carries on
 // from there. SearchDialog closes itself on select.
 export function SessionsDialog() {
@@ -53,15 +57,27 @@ export function SessionsDialog() {
         }
         const { sessions } = await res.json();
         if (ignore) return;
+        // This directory's sessions first, then the rest; each group keeps the
+        // server's most-recent-first order (the sort is stable). A session
+        // from before cwd was recorded is unknown: no project, not dimmed.
+        const placed = sessions
+          .map((session) => ({ session, place: sessionPlace(session.cwd) }))
+          .sort((a, b) => Number(a.place !== "here") - Number(b.place !== "here"));
         setOptions(
-          sessions.map((session) => ({
-            id: session.id,
-            label: session.title ?? "Untitled",
-            description: formatDistanceToNowStrict(session.updatedAt, {
+          placed.map(({ session, place }) => {
+            const ago = formatDistanceToNowStrict(session.updatedAt, {
               addSuffix: true,
-            }),
-            current: session.id === openId,
-          })),
+            });
+            return {
+              id: session.id,
+              label: session.title ?? "Untitled",
+              description: session.cwd
+                ? `${projectName(session.cwd)} · ${ago}`
+                : ago,
+              current: session.id === openId,
+              dimmed: place === "elsewhere",
+            };
+          }),
         );
       } catch {
         fail("Couldn't reach the server — is it running?");

@@ -3,8 +3,8 @@ import { SplitBorder } from "../border";
 import { useTheme } from "../../lib/theme";
 
 // A failure shown in the transcript (a turn that errored, a session that
-// couldn't be created): dimmed text behind a rule in the danger colour, so it
-// sits in the conversation without shouting over it.
+// couldn't be created or can't carry on here): dimmed text behind a rule in the
+// danger colour, so it sits in the conversation without shouting over it.
 export function ErrorMessage({ message }: { message: string }) {
   const theme = useTheme();
   return (

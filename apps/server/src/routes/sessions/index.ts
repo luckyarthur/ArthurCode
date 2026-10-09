@@ -67,17 +67,19 @@ export const sessions = new Hono<AuthEnv>()
   // first. Only the fields a list view needs; dates as ISO strings so they
   // survive JSON with honest types for the RPC client. updatedAt is the last
   // turn (persistChat bumps it) — the order of the list, so it's what a list
-  // should show beside each session.
+  // should show beside each session. cwd is the project it ran in, null for a
+  // session from before that was recorded.
   .get('/', async (c) => {
     const rows = await prisma.session.findMany({
       where: { userId: c.get('userId') },
       orderBy: { updatedAt: 'desc' },
-      select: { id: true, title: true, createdAt: true, updatedAt: true },
+      select: { id: true, title: true, cwd: true, createdAt: true, updatedAt: true },
     })
     return c.json({
       sessions: rows.map((s) => ({
         id: s.id,
         title: s.title,
+        cwd: s.cwd,
         createdAt: s.createdAt.toISOString(),
         updatedAt: s.updatedAt.toISOString(),
       })),
@@ -87,12 +89,15 @@ export const sessions = new Hono<AuthEnv>()
   // the CLI can reopen it as it was: text, reasoning, and every tool call with
   // its input and output (parts are stored whole). Scoped like the POST below:
   // an unknown or someone else's id is a 404. Parts go out as stored JSON; the
-  // CLI validates them as UIMessages before rendering.
+  // CLI validates them as UIMessages before rendering. cwd comes along so the
+  // CLI can tell whether the session started in the directory it's running in
+  // — its tools run there, so one from elsewhere opens read-only.
   .get('/:id/messages', zValidator('param', sessionParamSchema, rejectInvalid), async (c) => {
     const { id } = c.req.valid('param')
     const session = await prisma.session.findFirst({
       where: { id, userId: c.get('userId') },
       select: {
+        cwd: true,
         messages: {
           orderBy: { createdAt: 'asc' },
           select: { id: true, role: true, parts: true, metadata: true },
@@ -100,7 +105,7 @@ export const sessions = new Hono<AuthEnv>()
       },
     })
     if (!session) return c.json({ error: 'not found' }, 404)
-    return c.json({ messages: session.messages })
+    return c.json({ cwd: session.cwd, messages: session.messages })
   })
   // POST /sessions/:id/messages — the streaming turn (formerly POST /chat). The
   // session id now comes from the path, not the body. Chaining `param` then

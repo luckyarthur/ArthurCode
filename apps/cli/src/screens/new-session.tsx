@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { sessionTitle } from "@arthurcode/shared";
 import { client } from "../lib/client";
+import { LAUNCH_DIR } from "../lib/session-directory";
 import { getErrorMessage } from "../lib/http-errors";
 import { SessionShell } from "../components/session-shell";
 import { ErrorMessage, UserMessage } from "../components/messages";
@@ -50,9 +51,10 @@ function CreateSession({ message }: { message: string }) {
     async function create() {
       try {
         // The title is what /sessions lists it by; cwd records which project
-        // directory the session's agent works in.
+        // directory the session's agent works in — the only one it can carry
+        // on in (lib/session-directory).
         const res = await client.sessions.$post({
-          json: { title: sessionTitle(message), cwd: process.cwd() },
+          json: { title: sessionTitle(message), cwd: LAUNCH_DIR },
         });
         if (cancelled) return;
         if (!res.ok) {
